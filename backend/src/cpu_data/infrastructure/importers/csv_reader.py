@@ -12,6 +12,12 @@ _NULL_VALUES = {"", "na", "n/a", "null", "none"}
 _SUPPORTED_DELIMITERS = {",", "\t", ";"}
 
 
+# Bound memory and parsing work for externally supplied CSV files.
+MAX_CSV_BYTES = 50 * 1024 * 1024
+MAX_CSV_ROWS = 100_000
+MAX_CSV_COLUMNS = 128
+
+
 class CSVImportError(ValueError):
     """A CSV input or row does not satisfy the importer's structural rules."""
 
@@ -37,10 +43,20 @@ class CSVDocument:
 
 def _read_bytes(source: str | Path | bytes | bytearray) -> bytes:
     if isinstance(source, (bytes, bytearray)):
+        if len(source) > MAX_CSV_BYTES:
+            raise CSVImportError(
+                f"CSV file exceeds the {MAX_CSV_BYTES}-byte size limit"
+            )
         return bytes(source)
     if isinstance(source, (str, Path)):
         try:
-            return Path(source).expanduser().read_bytes()
+            with Path(source).expanduser().open("rb") as stream:
+                data = stream.read(MAX_CSV_BYTES + 1)
+            if len(data) > MAX_CSV_BYTES:
+                raise CSVImportError(
+                    f"CSV file exceeds the {MAX_CSV_BYTES}-byte size limit"
+                )
+            return data
         except OSError as error:
             raise CSVImportError(f"Could not read CSV file: {error}") from error
     raise TypeError("source must be a path or bytes-like object")
@@ -99,6 +115,10 @@ def read_csv(
     except csv.Error as error:
         raise CSVImportError(f"Invalid CSV header: {error}") from error
 
+    if len(raw_headers) > MAX_CSV_COLUMNS:
+        raise CSVImportError(
+            f"CSV contains more than the {MAX_CSV_COLUMNS}-column limit"
+        )
     headers = tuple(header.strip() for header in raw_headers)
     if not headers or any(not header for header in headers):
         raise CSVImportError("CSV header contains an empty column name")
@@ -117,6 +137,10 @@ def read_csv(
                 raise CSVImportError(
                     f"CSV row ending at line {line_number} has "
                     f"{len(raw_row)} fields; expected {len(headers)}"
+                )
+            if len(rows) >= MAX_CSV_ROWS:
+                raise CSVImportError(
+                    f"CSV contains more than the {MAX_CSV_ROWS}-row limit"
                 )
             rows.append(CSVRow(
                 row_number=line_number,
