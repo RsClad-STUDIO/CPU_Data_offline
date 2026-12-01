@@ -21,6 +21,12 @@ class PackageLayoutTests(unittest.TestCase):
     def test_database_path_is_user_data_file(self):
         self.assertEqual(Path(database.DB_PATH).name, "cpu.db")
 
+    def test_csv_apply_is_not_part_of_runtime_application_package(self):
+        from cpu_data.application import csv_import
+
+        self.assertFalse(hasattr(csv_import, "apply_csv_import"))
+        self.assertFalse(hasattr(csv_import, "CSVImportResult"))
+
 
 if __name__ == "__main__":
     unittest.main()
