@@ -192,21 +192,21 @@ class CSVMapperTests(unittest.TestCase):
 
         with patch.object(csv_reader, "MAX_CSV_BYTES", 8):
             with self.assertRaisesRegex(ValueError, "size limit"):
-                preview_csv(b"CPU Name\\nCPU A\\n")
+                preview_csv(b"CPU Name\nCPU A\n")
 
     def test_rejects_csv_with_too_many_columns(self):
         from cpu_data.infrastructure.importers import csv_reader
 
         with patch.object(csv_reader, "MAX_CSV_COLUMNS", 2):
             with self.assertRaisesRegex(ValueError, "column limit"):
-                preview_csv(b"CPU Name,Brand,Family\\nCPU A,Vendor,Family A\\n")
+                preview_csv(b"CPU Name,Brand,Family\nCPU A,Vendor,Family A\n")
 
     def test_rejects_csv_with_too_many_data_rows(self):
         from cpu_data.infrastructure.importers import csv_reader
 
         with patch.object(csv_reader, "MAX_CSV_ROWS", 1):
             with self.assertRaisesRegex(ValueError, "row limit"):
-                preview_csv(b"CPU Name\\nCPU A\\nCPU B\\n")
+                preview_csv(b"CPU Name\nCPU A\nCPU B\n")
 
     def test_preview_does_not_import_or_write_to_database(self):
         import inspect
