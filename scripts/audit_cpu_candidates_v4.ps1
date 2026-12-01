@@ -45,7 +45,7 @@ $rules = @(
 
     [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "mediatek_prefixed"; Pattern = '^(?:MediaTek|Mediatek)\s+(?:MT|MTK|DM)\d+[A-Z0-9]*(?:[-_][A-Z0-9]+)*(?:\s|$)'; Reason = "MediaTek model-number SoC candidate" }
     [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "mediatek_bare"; Pattern = '^(?:MTK?\d{4,}|MT\d{4,}[A-Z0-9]*(?:[-_][A-Z0-9]+)*)$'; Reason = "Bare MediaTek model-code candidate" }
-    [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "unisoc"; Pattern = '^(?:T\d{3,4}[A-Z]?(?:-[A-Za-z]+)?|UIS\d+[A-Z]?|SC9863A|SC8830); Reason = "Unisoc model-code SoC candidate" }
+    [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "unisoc"; Pattern = '^(?:T\d{3,4}[A-Z]?(?:-[A-Za-z]+)?|UIS\d+[A-Z]?|SC9863A|SC8830)$'; Reason = "Unisoc model-code SoC candidate" }
     [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "qualcomm_model"; Pattern = '^(?:(?:Qualcomm(?: Technologies, Inc\.?)?|QTI|QCT|Dragonwing)\s+)?(?:APQ|MSM|QCM|QCS|SA|SC|SDM|SM|SDA|SXR|QM)\s*\d+[A-Z0-9]*(?:[-_][A-Z0-9]+)*(?:\s|$)'; Reason = "Qualcomm platform model-number SoC candidate" }
     [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "qualcomm_bare"; Pattern = '^(?:SM|MSM|APQ|SDM|QCM|QCS|SDA|SC)\d{4,}[A-Z0-9]*(?:[-_][A-Z0-9]+)*$'; Reason = "Bare Qualcomm model-code SoC candidate" }
     [PSCustomObject]@{ Bucket = "soc_embedded_product"; Rule = "apple_a_series"; Pattern = '^Apple\s+A\d+[XZ]?(?:\s+Bionic)?$'; Reason = "Apple A-series application processor candidate" }
