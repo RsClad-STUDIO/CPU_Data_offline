@@ -166,6 +166,11 @@ def _event_to_stderr(event):
 
 
 
+def _wait_for_worker_done(worker_done, timeout):
+    """Wait for the worker completion signal; isolated for interrupt testing."""
+    return worker_done.wait(timeout)
+
+
 def _run_update_in_adapter(fast=False):
     """Run the use case in a worker so Ctrl+C can request graceful cancellation."""
     token = update_service.CancellationToken()
@@ -199,7 +204,7 @@ def _run_update_in_adapter(fast=False):
     thread = threading.Thread(target=worker, name="cpu-data-update", daemon=True)
     thread.start()
     try:
-        while not worker_done.wait(0.2):
+        while not _wait_for_worker_done(worker_done, 0.2):
             drain_events()
     except KeyboardInterrupt:
         token.cancel()
