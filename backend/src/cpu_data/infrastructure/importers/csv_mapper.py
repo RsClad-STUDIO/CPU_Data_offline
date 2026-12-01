@@ -158,12 +158,13 @@ def _build_record(
 
     raw_score = mapped.get("passmark_score")
     if raw_score is not None:
-        if not re.fullmatch(r"[0-9]+", raw_score.strip()):
+        normalized_score = raw_score.strip()
+        if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)", normalized_score):
             raise ValueError(
                 "PassMark score must be a non-negative whole number; "
-                "decimal or formatted values are not accepted"
+                "only valid comma-separated thousands groups are accepted"
             )
-        mapped["passmark_score"] = int(raw_score)
+        mapped["passmark_score"] = int(normalized_score.replace(",", ""))
     return CPURecord.from_mapping(mapped), clear_fields
 
 
