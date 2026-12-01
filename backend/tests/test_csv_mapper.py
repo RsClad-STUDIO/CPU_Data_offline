@@ -39,6 +39,21 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(preview.rows[0].status, "error")
         self.assertIn("whole number", preview.rows[0].errors[0])
 
+    def test_accepts_comma_grouped_passmark_score(self):
+        preview = preview_csv(
+            b"CPU Name,PassMark Score\nIntel Core i7-13700K,15,967\n"
+        )
+        self.assertEqual(preview.rows[0].status, "new")
+        self.assertEqual(preview.rows[0].record.passmark_score, 15967)
+
+    def test_rejects_malformed_comma_grouped_passmark_score(self):
+        for score in ("15,96", "1,23,456", "1234,567"):
+            with self.subTest(score=score):
+                preview = preview_csv(
+                    f"CPU Name,PassMark Score\\nIntel Core i7-13700K,{score}\\n".encode()
+                )
+                self.assertEqual(preview.rows[0].status, "error")
+
     def test_rejects_negative_passmark_score(self):
         preview = preview_csv(b"CPU Name,PassMark Score\nIntel Core i7-13700K,-1\n")
         self.assertEqual(preview.rows[0].status, "error")
