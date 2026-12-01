@@ -459,7 +459,7 @@ class CSVImportApplicationTests(unittest.TestCase):
                 self.skipTest(f"Symlinks are unavailable in this environment: {error}")
 
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
-            preview = preview_csv(b"CPU Name\\nCPU B\\n")
+            preview = preview_csv(b"CPU Name\nCPU B\n")
             configured_db = root / "configured.db"
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
@@ -487,7 +487,7 @@ class CSVImportApplicationTests(unittest.TestCase):
                 self.skipTest(f"Directory symlinks are unavailable in this environment: {error}")
 
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
-            preview = preview_csv(b"CPU Name\\nCPU B\\n")
+            preview = preview_csv(b"CPU Name\nCPU B\n")
             configured_db = root / "configured.db"
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
@@ -515,7 +515,7 @@ class CSVImportApplicationTests(unittest.TestCase):
             )
             preview = self._preview(
                 target_db,
-                b"CPU Name,Brand\\nCPU A,Changed\\n",
+                b"CPU Name,Brand\nCPU A,Changed\n",
             )
             configured_db = root / "configured.db"
             real_connect = sqlite3.connect
