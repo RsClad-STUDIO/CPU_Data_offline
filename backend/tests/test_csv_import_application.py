@@ -444,6 +444,111 @@ class CSVImportApplicationTests(unittest.TestCase):
                 before,
             )
 
+
+    def test_symlink_inside_temporary_root_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary_root = root / "allowed-temp"
+            temporary_root.mkdir()
+            real_db = temporary_root / "real.db"
+            symlink_db = temporary_root / "alias.db"
+            self._initialize_database(real_db, [{"name": "CPU A"}])
+            try:
+                symlink_db.symlink_to(real_db)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"Symlinks are unavailable in this environment: {error}")
+
+            from cpu_data.infrastructure.importers.csv_mapper import preview_csv
+            preview = preview_csv(b"CPU Name\\nCPU B\\n")
+            configured_db = root / "configured.db"
+            with patch.object(database, "DB_PATH", configured_db):
+                with patch(
+                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    return_value=str(temporary_root),
+                ):
+                    with self.assertRaisesRegex(
+                        ValueError, "symbolic links and reparse points"
+                    ):
+                        apply_csv_import(preview, database_path=symlink_db)
+
+    def test_symlinked_parent_inside_temporary_root_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary_root = root / "allowed-temp"
+            temporary_root.mkdir()
+            real_directory = temporary_root / "real"
+            real_directory.mkdir()
+            target_db = real_directory / "cpus.db"
+            self._initialize_database(target_db, [{"name": "CPU A"}])
+            alias_directory = temporary_root / "alias"
+            try:
+                alias_directory.symlink_to(real_directory, target_is_directory=True)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"Directory symlinks are unavailable in this environment: {error}")
+
+            from cpu_data.infrastructure.importers.csv_mapper import preview_csv
+            preview = preview_csv(b"CPU Name\\nCPU B\\n")
+            configured_db = root / "configured.db"
+            with patch.object(database, "DB_PATH", configured_db):
+                with patch(
+                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    return_value=str(temporary_root),
+                ):
+                    with self.assertRaisesRegex(
+                        ValueError, "symbolic links and reparse points"
+                    ):
+                        apply_csv_import(
+                            preview,
+                            database_path=alias_directory / "cpus.db",
+                        )
+
+    def test_database_replaced_during_sqlite_open_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary_root = root / "allowed-temp"
+            temporary_root.mkdir()
+            target_db = temporary_root / "target.db"
+            replacement_db = temporary_root / "replacement.db"
+            self._initialize_database(target_db, [{"name": "CPU A", "brand": "Original"}])
+            self._initialize_database(
+                replacement_db, [{"name": "CPU B", "brand": "Replacement"}]
+            )
+            preview = self._preview(
+                target_db,
+                b"CPU Name,Brand\\nCPU A,Changed\\n",
+            )
+            configured_db = root / "configured.db"
+            real_connect = sqlite3.connect
+            replacement_done = False
+
+            def replace_before_open(*args, **kwargs):
+                nonlocal replacement_done
+                if not replacement_done:
+                    os.replace(replacement_db, target_db)
+                    replacement_done = True
+                return real_connect(*args, **kwargs)
+
+            with patch.object(database, "DB_PATH", configured_db):
+                with patch(
+                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    return_value=str(temporary_root),
+                ):
+                    with patch(
+                        "cpu_data.application.csv_import.sqlite3.connect",
+                        side_effect=replace_before_open,
+                    ):
+                        with self.assertRaisesRegex(
+                            ValueError, "changed while opening"
+                        ):
+                            apply_csv_import(preview, database_path=target_db)
+
+            self.assertTrue(replacement_done)
+            with closing(real_connect(target_db)) as connection:
+                self.assertEqual(
+                    connection.execute("SELECT name FROM cpus").fetchone()[0],
+                    "CPU B",
+                )
+
     def test_database_connection_is_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = Path(directory) / "cpus.db"
