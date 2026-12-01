@@ -15,6 +15,11 @@ if ($rows.Count -eq 0) {
     throw "Input CSV has no data rows."
 }
 
+$sourceRows = @($rows | Where-Object { $_.classification -eq "needs_manual_review" })
+if ($sourceRows.Count -eq 0) {
+    throw "No needs_manual_review rows were found in the version 3 audit CSV."
+}
+
 $requiredColumns = @(
     "row_number",
     "cpu_name_original",
@@ -65,7 +70,7 @@ $rules = @(
 )
 
 $reviewRows = New-Object System.Collections.Generic.List[object]
-foreach ($row in $rows) {
+foreach ($row in $sourceRows) {
     $name = [string]$row.cpu_name_normalized
     $bucket = "needs_manual_review"
     $ruleName = "no_safe_rule"
@@ -120,6 +125,7 @@ $report.Add("CPU candidate audit v4 - review suggestions only")
 $report.Add(("Generated: {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss")))
 $report.Add(("Input CSV: {0}" -f (Resolve-Path -LiteralPath $InputPath).Path))
 $report.Add(("Input rows: {0}" -f $rows.Count))
+$report.Add(("Rows selected for v4 review (needs_manual_review): {0}" -f $sourceRows.Count))
 $report.Add("")
 $report.Add("Suggested bucket counts:")
 $bucketTable = @(
@@ -170,6 +176,7 @@ $report | Set-Content -LiteralPath $reportPath -Encoding UTF8
 Write-Host ""
 Write-Host "CPU candidate audit v4 - review suggestions only" -ForegroundColor Green
 Write-Host ("Input rows: {0}" -f $rows.Count)
+Write-Host ("Rows selected for v4 review: {0}" -f $sourceRows.Count)
 Write-Host ("Suggested bucket counts:")
 $bucketTable | Format-Table -AutoSize
 Write-Host ("Unresolved names: {0}" -f $manualRows.Count)
