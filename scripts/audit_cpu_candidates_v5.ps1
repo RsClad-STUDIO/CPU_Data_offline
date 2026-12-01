@@ -195,6 +195,8 @@ Add-Review 6687 "Thor" "unverified" "" "pending" "none" "" "Ambiguous codename."
 Add-Review 6688 "tn8" "unverified" "" "pending" "none" "" "Ambiguous platform string."
 Add-Review 6809 "Z3-6540M@2.1GHz" "unverified" "" "pending" "none" "" "No reliable manufacturer/model mapping."
 
+Add-Review 6219 "NVIDIA RTX Spark N1X (5120-core GPU, 18-core)" "device_or_board" "NVIDIA Grace CPU" "no" "name_inference_only" "" "System/platform name with CPU and GPU configuration details; not a standalone CPU SKU."
+Add-Review 6220 "NVIDIA RTX Spark N1X (6144-core GPU, 20-core)" "device_or_board" "NVIDIA Grace CPU" "no" "name_inference_only" "" "System/platform name with CPU and GPU configuration details; not a standalone CPU SKU."
 if (-not (Test-Path -LiteralPath $InputPath -PathType Leaf)) { throw "Input CSV not found: $InputPath" }
 if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
