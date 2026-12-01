@@ -171,6 +171,11 @@ def _wait_for_worker_done(worker_done, timeout):
     return worker_done.wait(timeout)
 
 
+def _wait_for_worker_cancellation(worker_done, timeout):
+    """Wait during cancellation; isolated for repeated-interrupt testing."""
+    return worker_done.wait(timeout)
+
+
 def _run_update_in_adapter(fast=False):
     """Run the use case in a worker so Ctrl+C can request graceful cancellation."""
     token = update_service.CancellationToken()
@@ -214,7 +219,7 @@ def _run_update_in_adapter(fast=False):
         # unsuitable for a reliable is_alive() check on CPython.
         while True:
             try:
-                if worker_done.wait(0.2):
+                if _wait_for_worker_cancellation(worker_done, 0.2):
                     break
                 drain_events()
             except KeyboardInterrupt:
