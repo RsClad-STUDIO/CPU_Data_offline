@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import stat
 import tempfile
 from typing import Mapping
 
@@ -115,12 +116,66 @@ def _existing_record_fingerprint(record: Mapping[str, object]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _absolute_path_without_links(path: str | Path) -> Path:
+    """Return an absolute lexical path, rejecting symlinks and reparse points.
+
+    Check every existing path component with lstat so links inside the
+    temporary root are rejected too. This is defense in depth; it does not
+    provide an atomic guarantee against a hostile process changing the path.
+    """
+    absolute = Path(os.path.abspath(os.path.expanduser(os.fspath(path))))
+    current = Path(absolute.anchor)
+    for component in absolute.parts[1:]:
+        current = current / component
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            raise
+        attributes = getattr(info, "st_file_attributes", 0)
+        is_reparse_point = bool(attributes & 0x400)
+        if stat.S_ISLNK(info.st_mode) or is_reparse_point:
+            raise ValueError(
+                "CSV import writes are restricted to temporary SQLite databases "
+                "(symbolic links and reparse points are not allowed)"
+            )
+    return absolute
+
+
+def _temporary_database_identity(path: Path) -> tuple[int, int]:
+    """Return a verifiable identity for a regular, single-link SQLite file."""
+    try:
+        info = path.lstat()
+    except OSError as error:
+        raise ValueError(
+            "Could not verify the temporary SQLite database file identity"
+        ) from error
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(
+            "CSV import writes are restricted to existing regular SQLite files"
+        )
+    if info.st_nlink != 1:
+        raise ValueError(
+            "CSV import writes are restricted to unlinked temporary SQLite databases"
+        )
+    inode = getattr(info, "st_ino", 0)
+    if not inode:
+        raise ValueError(
+            "Could not verify the temporary SQLite database file identity"
+        )
+    return info.st_dev, inode
+
+
 def _open_existing_import_database(database_path: str | Path) -> sqlite3.Connection:
-    path = Path(database_path).expanduser().resolve()
-    configured_path = Path(database.DB_PATH).expanduser().resolve()
-    if path == configured_path:
+    path = Path(os.path.abspath(os.path.expanduser(os.fspath(database_path))))
+    configured_path = Path(
+        os.path.abspath(os.path.expanduser(os.fspath(database.DB_PATH)))
+    )
+    if os.path.normcase(str(path)) == os.path.normcase(str(configured_path)):
         raise ValueError("CSV import writes are disabled for the configured application database")
-    temporary_root = Path(tempfile.gettempdir()).resolve()
+
+    temporary_root = Path(
+        os.path.abspath(os.path.expanduser(tempfile.gettempdir()))
+    )
     try:
         common_path = os.path.commonpath((str(path), str(temporary_root)))
     except ValueError as error:
@@ -129,33 +184,35 @@ def _open_existing_import_database(database_path: str | Path) -> sqlite3.Connect
         ) from error
     if os.path.normcase(common_path) != os.path.normcase(str(temporary_root)):
         raise ValueError("CSV import writes are restricted to temporary SQLite databases")
-    if not path.is_file():
-        raise FileNotFoundError(path)
+
+    # Reject links in every component before resolving or opening the target.
+    path = _absolute_path_without_links(path)
     if configured_path.is_file() and os.path.samefile(path, configured_path):
         raise ValueError("CSV import writes are disabled for the configured application database")
 
-    # A hard link inside the temporary directory can otherwise alias an
-    # arbitrary database outside it. Require the target to have one link.
-    try:
-        link_count = path.stat().st_nlink
-    except OSError as error:
-        raise ValueError(
-            "Could not verify the temporary SQLite database file identity"
-        ) from error
-    if link_count != 1:
-        raise ValueError(
-            "CSV import writes are restricted to unlinked temporary SQLite databases"
-        )
-
+    before_identity = _temporary_database_identity(path)
     connection = sqlite3.connect(
         path.as_uri() + "?mode=rw",
         uri=True,
         timeout=30,
     )
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    connection.execute("PRAGMA busy_timeout = 30000")
-    return connection
+    try:
+        # Detect a path replacement that remains in place while SQLite opens
+        # the database. This does not eliminate the residual TOCTOU window:
+        # SQLite's native file handle is not exposed by Python's public API.
+        _absolute_path_without_links(path)
+        after_identity = _temporary_database_identity(path)
+        if after_identity != before_identity:
+            raise ValueError(
+                "Temporary SQLite database file changed while opening; refusing CSV import"
+            )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 30000")
+        return connection
+    except Exception:
+        connection.close()
+        raise
 
 
 def _validate_import_schema(connection: sqlite3.Connection) -> None:
