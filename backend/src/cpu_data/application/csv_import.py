@@ -133,6 +133,20 @@ def _open_existing_import_database(database_path: str | Path) -> sqlite3.Connect
         raise FileNotFoundError(path)
     if configured_path.is_file() and os.path.samefile(path, configured_path):
         raise ValueError("CSV import writes are disabled for the configured application database")
+
+    # A hard link inside the temporary directory can otherwise alias an
+    # arbitrary database outside it. Require the target to have one link.
+    try:
+        link_count = path.stat().st_nlink
+    except OSError as error:
+        raise ValueError(
+            "Could not verify the temporary SQLite database file identity"
+        ) from error
+    if link_count != 1:
+        raise ValueError(
+            "CSV import writes are restricted to unlinked temporary SQLite databases"
+        )
+
     connection = sqlite3.connect(
         path.as_uri() + "?mode=rw",
         uri=True,
