@@ -8,8 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from cpu_data.application.csv_import import preview_csv_import
-from support.csv_apply_harness import apply_csv_import
 from cpu_data.infrastructure import database
+from support.csv_apply_harness import apply_csv_import
 
 
 class CSVImportApplicationTests(unittest.TestCase):
