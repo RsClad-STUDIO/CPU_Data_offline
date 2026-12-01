@@ -13,7 +13,6 @@ from cpu_data.application.csv_import import (
     _IMPORT_FIELDS,
     _existing_record_fingerprint,
 )
-from cpu_data.domain.cpu import CPURecord
 from cpu_data.domain.identity import normalize_cpu_name
 from cpu_data.infrastructure import database
 from cpu_data.infrastructure.importers.csv_mapper import CSVPreview
