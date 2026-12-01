@@ -41,7 +41,7 @@ class CSVMapperTests(unittest.TestCase):
 
     def test_accepts_comma_grouped_passmark_score(self):
         preview = preview_csv(
-            b"CPU Name,PassMark Score\nIntel Core i7-13700K,15,967\n"
+            b'CPU Name,PassMark Score\nIntel Core i7-13700K,"15,967"\n'
         )
         self.assertEqual(preview.rows[0].status, "new")
         self.assertEqual(preview.rows[0].record.passmark_score, 15967)
