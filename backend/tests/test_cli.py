@@ -377,44 +377,26 @@ class CLITests(unittest.TestCase):
             cli._run_update_in_adapter()
 
     def test_update_adapter_converts_ctrl_c_to_cancelled_exit(self):
-        real_event = threading.Event
         result = SimpleNamespace(status="cancelled")
         observed_tokens = []
+        wait_calls = 0
+        real_wait = threading.Event.wait
 
-        class InterruptOnceEvent:
-            def __init__(self):
-                self._event = real_event()
-                self._interrupted = False
-
-            def wait(self, timeout=None):
-                if not self._interrupted:
-                    self._interrupted = True
-                    raise KeyboardInterrupt
-                return self._event.wait(timeout)
-
-            def set(self):
-                self._event.set()
-
-            def is_set(self):
-                return self._event.is_set()
-
-        event_instances = []
-
-        def make_event():
-            # CancellationToken gets a normal Event; the adapter's worker_done
-            # Event simulates Ctrl+C inside Event.wait().
-            event = real_event() if not event_instances else InterruptOnceEvent()
-            event_instances.append(event)
-            return event
+        def interrupt_first_wait(worker_done, timeout):
+            nonlocal wait_calls
+            wait_calls += 1
+            if wait_calls == 1:
+                raise KeyboardInterrupt
+            return real_wait(worker_done, timeout)
 
         def wait_for_cancellation(*, fast, event_handler, cancellation_token):
             observed_tokens.append(cancellation_token)
             while not cancellation_token.is_cancelled:
-                real_event().wait(0.01)
+                threading.Event().wait(0.01)
             return result
 
         with (
-            patch.object(cli.threading, "Event", side_effect=make_event),
+            patch.object(cli, "_wait_for_worker_done", side_effect=interrupt_first_wait),
             patch.object(cli.update_service, "run_update", side_effect=wait_for_cancellation),
             patch.object(cli, "_event_to_stderr"),
             patch("sys.stderr", new_callable=io.StringIO),
@@ -425,7 +407,7 @@ class CLITests(unittest.TestCase):
         self.assertEqual(code, 130)
         self.assertEqual(len(observed_tokens), 1)
         self.assertTrue(observed_tokens[0].is_cancelled)
-        self.assertEqual(len(event_instances), 2)
+        self.assertGreaterEqual(wait_calls, 2)
 
 
 if __name__ == "__main__":
