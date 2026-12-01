@@ -1,6 +1,7 @@
 import io
 import json
 import sys
+import threading
 import tempfile
 import unittest
 from pathlib import Path
@@ -344,6 +345,77 @@ class CLITests(unittest.TestCase):
         with patch("sys.stderr", stderr):
             cli._event_to_stderr(event)
         self.assertIn("進捗: 1/4", stderr.getvalue())
+
+
+    def test_update_adapter_returns_worker_result(self):
+        result = SimpleNamespace(status="completed")
+        with (
+            patch.object(cli.update_service, "run_update", return_value=result) as run_update,
+            patch.object(cli, "_event_to_stderr"),
+        ):
+            actual, code = cli._run_update_in_adapter(fast=True)
+
+        self.assertIs(actual, result)
+        self.assertEqual(code, 0)
+        run_update.assert_called_once()
+        self.assertTrue(run_update.call_args.kwargs["fast"])
+        self.assertIsInstance(
+            run_update.call_args.kwargs["cancellation_token"],
+            updater.CancellationToken,
+        )
+
+    def test_update_adapter_propagates_worker_exception(self):
+        with (
+            patch.object(
+                cli.update_service,
+                "run_update",
+                side_effect=RuntimeError("worker failed"),
+            ),
+            patch.object(cli, "_event_to_stderr"),
+            self.assertRaisesRegex(RuntimeError, "worker failed"),
+        ):
+            cli._run_update_in_adapter()
+
+    def test_update_adapter_converts_ctrl_c_to_cancelled_exit(self):
+        real_thread = threading.Thread
+        result = SimpleNamespace(status="cancelled")
+        observed_tokens = []
+
+        def wait_for_cancellation(*, fast, event_handler, cancellation_token):
+            observed_tokens.append(cancellation_token)
+            while not cancellation_token.is_cancelled:
+                threading.Event().wait(0.01)
+            return result
+
+        class InterruptingThread:
+            def __init__(self, target, name, daemon):
+                self._thread = real_thread(target=target, name=name, daemon=daemon)
+                self._interrupt_on_first_join = True
+
+            def start(self):
+                self._thread.start()
+
+            def is_alive(self):
+                return self._thread.is_alive()
+
+            def join(self, timeout=None):
+                if self._interrupt_on_first_join:
+                    self._interrupt_on_first_join = False
+                    raise KeyboardInterrupt
+                return self._thread.join(timeout)
+
+        with (
+            patch.object(cli.threading, "Thread", InterruptingThread),
+            patch.object(cli.update_service, "run_update", side_effect=wait_for_cancellation),
+            patch.object(cli, "_event_to_stderr"),
+            patch("sys.stderr", new_callable=io.StringIO),
+        ):
+            actual, code = cli._run_update_in_adapter()
+
+        self.assertIs(actual, result)
+        self.assertEqual(code, 130)
+        self.assertEqual(len(observed_tokens), 1)
+        self.assertTrue(observed_tokens[0].is_cancelled)
 
 
 if __name__ == "__main__":
