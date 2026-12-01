@@ -1,4 +1,4 @@
-"""CSV import preview and isolated transactional application use cases."""
+"""Read-only CSV import preview use cases."""
 from __future__ import annotations
 
 from contextlib import closing
@@ -45,8 +45,8 @@ def preview_csv_import(
         }
         # Preview historically supports minimal CPU tables containing only
         # id/name. Capture a stale-write fingerprint only when the complete
-        # application schema is present; apply_csv_import independently
-        # validates that full schema before any write.
+        # application schema is present; the test-only apply harness
+        # independently validates that full schema before test writes.
         fingerprint_fields = {"id", *_IMPORT_FIELDS, "updated_at"}
         can_fingerprint = fingerprint_fields.issubset(available_columns)
         selected_columns = [
