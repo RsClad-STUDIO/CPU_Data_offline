@@ -374,6 +374,40 @@ class CSVImportApplicationTests(unittest.TestCase):
                 before,
             )
 
+    def test_hardlink_to_nonconfigured_database_outside_temp_root_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary_root = root / "allowed-temp"
+            temporary_root.mkdir()
+            external_db = root / "external.db"
+            linked_db = temporary_root / "external-alias.db"
+            configured_db = root / "configured.db"
+            self._initialize_database(external_db, [{
+                "name": "CPU A",
+                "brand": "Original",
+            }])
+            try:
+                os.link(external_db, linked_db)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"Hard links are unavailable in this environment: {error}")
+
+            from cpu_data.infrastructure.importers.csv_mapper import preview_csv
+            preview = preview_csv(b"CPU Name,Brand\\nCPU B,Vendor B\\n")
+            before = hashlib.sha256(external_db.read_bytes()).hexdigest()
+
+            with patch.object(database, "DB_PATH", configured_db):
+                with patch(
+                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    return_value=str(temporary_root),
+                ):
+                    with self.assertRaisesRegex(ValueError, "unlinked temporary"):
+                        apply_csv_import(preview, database_path=linked_db)
+
+            self.assertEqual(
+                hashlib.sha256(external_db.read_bytes()).hexdigest(),
+                before,
+            )
+
     def test_database_connection_is_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = Path(directory) / "cpus.db"
