@@ -377,35 +377,44 @@ class CLITests(unittest.TestCase):
             cli._run_update_in_adapter()
 
     def test_update_adapter_converts_ctrl_c_to_cancelled_exit(self):
-        real_thread = threading.Thread
+        real_event = threading.Event
         result = SimpleNamespace(status="cancelled")
         observed_tokens = []
+
+        class InterruptOnceEvent:
+            def __init__(self):
+                self._event = real_event()
+                self._interrupted = False
+
+            def wait(self, timeout=None):
+                if not self._interrupted:
+                    self._interrupted = True
+                    raise KeyboardInterrupt
+                return self._event.wait(timeout)
+
+            def set(self):
+                self._event.set()
+
+            def is_set(self):
+                return self._event.is_set()
+
+        event_instances = []
+
+        def make_event():
+            # CancellationToken gets a normal Event; the adapter's worker_done
+            # Event simulates Ctrl+C inside Event.wait().
+            event = real_event() if not event_instances else InterruptOnceEvent()
+            event_instances.append(event)
+            return event
 
         def wait_for_cancellation(*, fast, event_handler, cancellation_token):
             observed_tokens.append(cancellation_token)
             while not cancellation_token.is_cancelled:
-                threading.Event().wait(0.01)
+                real_event().wait(0.01)
             return result
 
-        class InterruptingThread:
-            def __init__(self, target, name, daemon):
-                self._thread = real_thread(target=target, name=name, daemon=daemon)
-                self._interrupt_on_first_join = True
-
-            def start(self):
-                self._thread.start()
-
-            def is_alive(self):
-                return self._thread.is_alive()
-
-            def join(self, timeout=None):
-                if self._interrupt_on_first_join:
-                    self._interrupt_on_first_join = False
-                    raise KeyboardInterrupt
-                return self._thread.join(timeout)
-
         with (
-            patch.object(cli.threading, "Thread", InterruptingThread),
+            patch.object(cli.threading, "Event", side_effect=make_event),
             patch.object(cli.update_service, "run_update", side_effect=wait_for_cancellation),
             patch.object(cli, "_event_to_stderr"),
             patch("sys.stderr", new_callable=io.StringIO),
@@ -416,6 +425,7 @@ class CLITests(unittest.TestCase):
         self.assertEqual(code, 130)
         self.assertEqual(len(observed_tokens), 1)
         self.assertTrue(observed_tokens[0].is_cancelled)
+        self.assertEqual(len(event_instances), 2)
 
 
 if __name__ == "__main__":
