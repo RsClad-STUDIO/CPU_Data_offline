@@ -398,7 +398,7 @@ class CSVImportApplicationTests(unittest.TestCase):
 
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
-                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
                 ):
                     with self.assertRaisesRegex(ValueError, "unlinked temporary"):
@@ -432,7 +432,7 @@ class CSVImportApplicationTests(unittest.TestCase):
 
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
-                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
                 ):
                     with self.assertRaisesRegex(
@@ -464,7 +464,7 @@ class CSVImportApplicationTests(unittest.TestCase):
             configured_db = root / "configured.db"
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
-                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
                 ):
                     with self.assertRaisesRegex(
@@ -492,7 +492,7 @@ class CSVImportApplicationTests(unittest.TestCase):
             configured_db = root / "configured.db"
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
-                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
                 ):
                     with self.assertRaisesRegex(
@@ -531,11 +531,11 @@ class CSVImportApplicationTests(unittest.TestCase):
 
             with patch.object(database, "DB_PATH", configured_db):
                 with patch(
-                    "cpu_data.application.csv_import.tempfile.gettempdir",
+                    "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
                 ):
                     with patch(
-                        "cpu_data.application.csv_import.sqlite3.connect",
+                        "support.csv_apply_harness.sqlite3.connect",
                         side_effect=replace_before_open,
                     ):
                         with self.assertRaisesRegex(
