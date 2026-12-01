@@ -212,11 +212,14 @@ def _run_update_in_adapter(fast=False):
         # Do not use Thread.join()/is_alive() as the completion signal here:
         # KeyboardInterrupt during join can leave the thread's internal state
         # unsuitable for a reliable is_alive() check on CPython.
-        while not worker_done.wait(0.2):
+        while True:
             try:
+                if worker_done.wait(0.2):
+                    break
                 drain_events()
             except KeyboardInterrupt:
-                # Keep waiting so the worker can flush its batch and checkpoint.
+                # Ignore further interrupts while the worker flushes its batch
+                # and checkpoint; the first Ctrl+C already requested cancellation.
                 continue
     drain_events()
 
