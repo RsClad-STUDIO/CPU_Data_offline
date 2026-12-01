@@ -155,9 +155,6 @@ def _parse_specs(name: str, specs: dict, passmark_url: str, score) -> dict:
         if m:
             igpu = m.group(1).strip()
 
-    nano_url  = nanoreview_url(name)
-
-
     return {
         "name":           name,
         "brand":          _brand(name),
@@ -172,6 +169,6 @@ def _parse_specs(name: str, specs: dict, passmark_url: str, score) -> dict:
         "memory_support": memory_support,
         "igpu":           igpu,
         "passmark_score": score,
-        "source_url":     nano_url,
+        "source_url":     passmark_url,
     }
 
