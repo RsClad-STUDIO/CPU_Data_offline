@@ -22,9 +22,7 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(row.record.passmark_score, 45646)
 
     def test_generic_score_is_not_assigned_to_passmark(self):
-        preview = preview_csv(
-            b"CPU Name,Score\nIntel Core i7-13700K,45646\n"
-        )
+        preview = preview_csv(b"CPU Name,Score\nIntel Core i7-13700K,45646\n")
         self.assertIsNone(preview.rows[0].record.passmark_score)
         self.assertEqual(preview.unknown_columns, ("Score",))
         self.assertEqual(preview.rows[0].unknown_fields["Score"], "45646")
@@ -37,31 +35,23 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(preview.rows[0].record.passmark_score, 45646)
 
     def test_rejects_non_integer_passmark_score(self):
-        preview = preview_csv(
-            b'CPU Name,PassMark Score\nIntel Core i7-13700K,"45.6k"\n'
-        )
+        preview = preview_csv(b'CPU Name,PassMark Score\nIntel Core i7-13700K,"45.6k"\n')
         self.assertEqual(preview.rows[0].status, "error")
         self.assertIn("whole number", preview.rows[0].errors[0])
 
     def test_rejects_negative_passmark_score(self):
-        preview = preview_csv(
-            b"CPU Name,PassMark Score\nIntel Core i7-13700K,-1\n"
-        )
+        preview = preview_csv(b"CPU Name,PassMark Score\nIntel Core i7-13700K,-1\n")
         self.assertEqual(preview.rows[0].status, "error")
 
     def test_accepts_maximum_signed_sqlite_integer_passmark_score(self):
         maximum = 9_223_372_036_854_775_807
-        preview = preview_csv(
-            f"CPU Name,PassMark Score\nCPU A,{maximum}\n".encode()
-        )
+        preview = preview_csv(f"CPU Name,PassMark Score\nCPU A,{maximum}\n".encode())
         self.assertEqual(preview.rows[0].status, "new")
         self.assertEqual(preview.rows[0].record.passmark_score, maximum)
 
     def test_rejects_passmark_score_above_sqlite_integer_maximum(self):
         overflow = 9_223_372_036_854_775_808
-        preview = preview_csv(
-            f"CPU Name,PassMark Score\nCPU A,{overflow}\n".encode()
-        )
+        preview = preview_csv(f"CPU Name,PassMark Score\nCPU A,{overflow}\n".encode())
         self.assertEqual(preview.rows[0].status, "error")
         self.assertIn("SQLite INTEGER maximum", preview.rows[0].errors[0])
 
@@ -106,9 +96,7 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual([row.status for row in preview.rows], ["ambiguous", "ambiguous"])
 
     def test_preserves_unknown_columns_for_each_row(self):
-        preview = preview_csv(
-            b"CPU Name,Unknown Metric\nIntel Core i7-13700K,abc\n"
-        )
+        preview = preview_csv(b"CPU Name,Unknown Metric\nIntel Core i7-13700K,abc\n")
         self.assertEqual(preview.unknown_columns, ("Unknown Metric",))
         self.assertEqual(preview.rows[0].unknown_fields, {"Unknown Metric": "abc"})
 
@@ -180,38 +168,52 @@ class CSVMapperTests(unittest.TestCase):
             profile="catalog-v1",
         )
         import hashlib
-
         self.assertEqual(preview.sha256, hashlib.sha256(raw).hexdigest())
         self.assertEqual(preview.source_name, "vendor-catalog")
         self.assertEqual(preview.retrieved_at, "2026-11-24")
         self.assertEqual(preview.profile, "catalog-v1")
 
-
     def test_rejects_csv_bytes_above_size_limit(self):
         from cpu_data.infrastructure.importers import csv_reader
-
         with patch.object(csv_reader, "MAX_CSV_BYTES", 8):
             with self.assertRaisesRegex(ValueError, "size limit"):
                 preview_csv(b"CPU Name\nCPU A\n")
 
+    def test_accepts_csv_bytes_at_size_limit(self):
+        from cpu_data.infrastructure.importers import csv_reader
+        raw = b"A\n12345\n"  # Exactly 8 bytes.
+        self.assertEqual(len(raw), 8)
+        with patch.object(csv_reader, "MAX_CSV_BYTES", 8):
+            document = csv_reader.read_csv(raw)
+        self.assertEqual(len(document.rows), 1)
+
     def test_rejects_csv_with_too_many_columns(self):
         from cpu_data.infrastructure.importers import csv_reader
-
         with patch.object(csv_reader, "MAX_CSV_COLUMNS", 2):
             with self.assertRaisesRegex(ValueError, "column limit"):
                 preview_csv(b"CPU Name,Brand,Family\nCPU A,Vendor,Family A\n")
 
+    def test_accepts_csv_at_column_limit(self):
+        from cpu_data.infrastructure.importers import csv_reader
+        with patch.object(csv_reader, "MAX_CSV_COLUMNS", 2):
+            document = csv_reader.read_csv(b"CPU Name,Brand\nCPU A,Vendor\n")
+        self.assertEqual(len(document.headers), 2)
+
     def test_rejects_csv_with_too_many_data_rows(self):
         from cpu_data.infrastructure.importers import csv_reader
-
         with patch.object(csv_reader, "MAX_CSV_ROWS", 1):
             with self.assertRaisesRegex(ValueError, "row limit"):
                 preview_csv(b"CPU Name\nCPU A\nCPU B\n")
 
+    def test_accepts_csv_at_data_row_limit(self):
+        from cpu_data.infrastructure.importers import csv_reader
+        with patch.object(csv_reader, "MAX_CSV_ROWS", 2):
+            document = csv_reader.read_csv(b"CPU Name\nCPU A\nCPU B\n")
+        self.assertEqual(len(document.rows), 2)
+
     def test_preview_does_not_import_or_write_to_database(self):
         import inspect
         from cpu_data.infrastructure.importers import csv_mapper
-
         source = inspect.getsource(csv_mapper)
         self.assertNotIn("sqlite3", source)
         self.assertNotIn("upsert_many", source)
