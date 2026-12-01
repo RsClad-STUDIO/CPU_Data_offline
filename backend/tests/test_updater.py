@@ -175,6 +175,57 @@ class UpdaterParserTests(unittest.TestCase):
             with self.assertRaises(requests.HTTPError):
                 updater._get(response.url)
 
+    def test_cancelled_before_update_does_not_initialize_database(self):
+        token = updater.CancellationToken()
+        token.cancel()
+        events = []
+        with patch.object(updater, "init_db") as init_db, \
+             patch.object(updater, "fetch_cpu_list") as fetch_cpu_list:
+            result = updater.run_update(
+                cancellation_token=token,
+                event_handler=events.append,
+            )
+
+        self.assertEqual(result.status, "cancelled")
+        self.assertEqual(result.processed, 0)
+        init_db.assert_not_called()
+        fetch_cpu_list.assert_not_called()
+        self.assertEqual(len(events), 1)
+        self.assertIsInstance(events[0], updater.UpdateCancelled)
+
+    def test_cancellation_flushes_processed_record_and_checkpoint(self):
+        items = [
+            {"name": "Intel Core i5-1", "passmark_score": 100, "detail_url": "passmark-1"},
+        ]
+        meta = {"update_in_progress": "false"}
+        token = updater.CancellationToken()
+        events = []
+
+        def cancel_after_progress(event):
+            events.append(event)
+            if isinstance(event, updater.UpdateProgress):
+                token.cancel()
+
+        with patch.object(updater, "init_db"), \
+             patch.object(updater, "fetch_cpu_list", return_value=items), \
+             patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
+             patch.object(updater, "set_meta") as set_meta, \
+             patch.object(updater, "upsert_many") as upsert_many, \
+             patch.object(updater, "fetch_nanoreview", return_value={}), \
+             patch.object(updater, "count_cpus", return_value=1):
+            result = updater.run_update(
+                event_handler=cancel_after_progress,
+                cancellation_token=token,
+                request_delay_seconds=0,
+            )
+
+        self.assertEqual(result.status, "cancelled")
+        self.assertEqual(result.processed, 1)
+        saved = upsert_many.call_args.args[0]
+        self.assertEqual([row["name"] for row in saved], ["Intel Core i5-1"])
+        set_meta.assert_any_call("update_checkpoint", "Intel Core i5-1")
+        self.assertTrue(any(isinstance(event, updater.UpdateCancelled) for event in events))
+
     def test_interruption_flushes_processed_records_and_checkpoint(self):
         items = [
             {"name": "Intel Core i5-1", "passmark_score": 100, "detail_url": "passmark-1"},
