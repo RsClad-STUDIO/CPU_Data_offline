@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import queue
 import sqlite3
 import sys
 import threading
@@ -168,47 +169,62 @@ def _event_to_stderr(event):
 def _run_update_in_adapter(fast=False):
     """Run the use case in a worker so Ctrl+C can request graceful cancellation."""
     token = update_service.CancellationToken()
-    outcome = {}
-    events = []
+    outcomes = queue.Queue(maxsize=1)
+    events = queue.Queue()
 
     def worker():
         try:
-            outcome["result"] = update_service.run_update(
+            result = update_service.run_update(
                 fast=fast,
-                event_handler=events.append,
+                event_handler=events.put,
                 cancellation_token=token,
             )
         except BaseException as error:
-            outcome["error"] = error
+            outcomes.put(("error", error))
+        else:
+            outcomes.put(("result", result))
+
+    def drain_events():
+        while True:
+            try:
+                event = events.get_nowait()
+            except queue.Empty:
+                return
+            _event_to_stderr(event)
 
     thread = threading.Thread(target=worker, name="cpu-data-update", daemon=True)
     thread.start()
     try:
         while thread.is_alive():
             thread.join(0.2)
-            while events:
-                _event_to_stderr(events.pop(0))
+            drain_events()
     except KeyboardInterrupt:
         token.cancel()
         print("中断要求を送信しました。保存処理の完了を待っています...", file=sys.stderr)
         while thread.is_alive():
-            thread.join(0.2)
-            while events:
-                _event_to_stderr(events.pop(0))
-    while events:
-        _event_to_stderr(events.pop(0))
+            try:
+                thread.join(0.2)
+            except KeyboardInterrupt:
+                # A second Ctrl+C must not abandon the worker while it is
+                # flushing its final batch and checkpoint.
+                continue
+            drain_events()
+    drain_events()
 
-    if "error" in outcome:
-        error = outcome["error"]
-        if isinstance(error, KeyboardInterrupt):
+    try:
+        outcome_type, outcome = outcomes.get_nowait()
+    except queue.Empty as error:
+        raise RuntimeError("更新ワーカーが結果を通知せずに終了しました") from error
+
+    if outcome_type == "error":
+        if isinstance(outcome, KeyboardInterrupt):
             return None, 130
-        raise error
-    result = outcome.get("result")
-    if result is None:
-        raise RuntimeError("更新処理から結果が返されませんでした")
-    if result.status == "cancelled":
-        return result, 130
-    return result, 0
+        raise outcome
+    if outcome is None:
+        raise RuntimeError("更新ワーカーが空の結果を返しました")
+    if outcome.status == "cancelled":
+        return outcome, 130
+    return outcome, 0
 
 
 def _json_output(command, ok, data=None, error=None, warnings=None, exit_code=None):
