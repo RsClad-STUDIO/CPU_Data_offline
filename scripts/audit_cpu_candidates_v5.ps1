@@ -253,7 +253,10 @@ $lines.Add("Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
 $lines.Add("Input: $((Resolve-Path -LiteralPath $InputPath).Path)")
 $lines.Add("Input rows: $($rows.Count)")
 $lines.Add("Mapped row decisions: $($script:ReviewMap.Count)")
-$lines.Add("Unmapped / unverified: $(($output | Where-Object { $_.review_disposition -eq 'unverified' }).Count)")
+$unmappedCount = @($rows | Where-Object { -not $script:ReviewMap.ContainsKey([string]$_.row_number) }).Count
+$unverifiedCount = @($output | Where-Object { $_.review_disposition -eq "unverified" }).Count
+$lines.Add("Unmapped input rows: $unmappedCount")
+$lines.Add("Unverified disposition: $unverifiedCount")
 $lines.Add("")
 $lines.Add("Review disposition counts:")
 $output | Group-Object review_disposition | Sort-Object Name | ForEach-Object { $lines.Add(("{0,-28} {1,5}" -f $_.Name, $_.Count)) }
