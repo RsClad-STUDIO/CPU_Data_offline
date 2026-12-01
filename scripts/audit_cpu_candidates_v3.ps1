@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$InputPath = (Join-Path $env:TEMP "cpu_candidate_audit_v2.csv"),
     [string]$OutputPath = (Join-Path $env:TEMP "cpu_candidate_audit_v3.csv"),
@@ -8,12 +8,12 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not (Test-Path -LiteralPath $InputPath -PathType Leaf)) {
-    throw "第2版の監査CSVが見つかりません: $InputPath"
+    throw "Version 2 audit CSV not found: $InputPath"
 }
 
 $rows = @(Import-Csv -LiteralPath $InputPath -Encoding UTF8)
 if ($rows.Count -eq 0) {
-    throw "入力CSVにデータ行がありません。"
+    throw "Input CSV has no data rows."
 }
 
 $requiredColumns = @(
@@ -27,7 +27,7 @@ $requiredColumns = @(
 $headers = @($rows[0].PSObject.Properties.Name)
 foreach ($column in $requiredColumns) {
     if ($headers -notcontains $column) {
-        throw "入力CSVに必要な列 '$column' がありません。第2版のCSVを指定してください。"
+        throw "Required column '$column' is missing. Specify the Version 2 audit CSV."
     }
 }
 
@@ -41,55 +41,55 @@ foreach ($row in $rows) {
     $newReason = $oldReason
     $rule = $null
 
-    # 明示的なVirtual表記は、他の製品名ルールより優先する。
+    # Explicit Virtual marker takes precedence over product-name rules.
     if ($name -match '^ARM\s+Apple\s+M\d+(?:\s+[A-Za-z0-9]+)*\s+\(Virtual\)(?:\s|$)') {
         $newClass = "virtual_or_emulated"
         $newReason = "Explicit Virtual marker in ARM Apple M-series name"
         $rule = "arm_apple_virtual"
     }
-    # MediaTek MT系列。型番末尾の英字・ハイフン付きサフィックスを許容する。
+    # MediaTek MT series, including alphanumeric and hyphenated suffixes.
     elseif ($name -match '^(?:MediaTek|Mediatek)\s+MT\d+[A-Z0-9]*(?:-[A-Z0-9]+)*(?:\s|$)') {
         $newClass = "soc_embedded_product"
-        $newReason = "MediaTek MT-series SoC candidate; alphanumeric suffix accepted"
+        $newReason = "MediaTek MT-series SoC candidate; suffix accepted"
         $rule = "mediatek_mt"
     }
-    # Qualcommの系列名と数字の間は、空白あり・なしの両方を許容する。
+    # Qualcomm APQ/MSM/QCM/QCS/SA/SC series, with or without a space before digits.
     elseif ($name -match '^Qualcomm\s+(?:APQ|MSM|QCM|QCS|SA|SC)\s*\d+[A-Z0-9]*(?:-[A-Z0-9]+)*(?:\s|$)') {
         $newClass = "soc_embedded_product"
         $newReason = "Qualcomm APQ/MSM/QCM/QCS/SA/SC-series SoC candidate"
         $rule = "qualcomm_soc"
     }
-    # QTIは型番を伴う系列だけを対象にする。メーカー名だけなら変更しない。
+    # QTI series with a model number only; bare QTI is not reclassified.
     elseif ($name -match '^QTI\s+(?:MSM|APQ|QCM|QCS|SDM|SM|SG)\s*\d+[A-Z0-9]*(?:-[A-Z0-9]+)*(?:_[A-Z0-9]+)?(?:\s|$)') {
         $newClass = "soc_embedded_product"
         $newReason = "QTI Qualcomm-platform series with model number"
         $rule = "qti_soc"
     }
-    # AMD GX系列。SOC表記の有無を問わず組み込みSoC候補として扱う。
+    # AMD GX series; SOC suffix is optional.
     elseif ($name -match '^AMD\s+GX-\d+[A-Z]{2,3}\s*(?:SOC)?(?:\s|$)') {
         $newClass = "soc_embedded_product"
         $newReason = "AMD GX-series embedded SoC candidate"
         $rule = "amd_gx_soc"
     }
-    # AMD G-T系列。
+    # AMD G-T series.
     elseif ($name -match '^AMD\s+G-T\d+[A-Z]?(?:\s|$)') {
         $newClass = "named_cpu_product"
         $newReason = "AMD G-T-series named CPU candidate"
         $rule = "amd_gt_cpu"
     }
-    # AMD Geode NX系列。
+    # AMD Geode NX series.
     elseif ($name -match '^AMD\s+Geode\s+NX(?:\s+\d+\+?)?(?:\s|$)') {
         $newClass = "named_cpu_product"
         $newReason = "AMD Geode NX-series named CPU candidate"
         $rule = "amd_geode_nx"
     }
-    # 既存のE系列ルールで拾えなかったAMD E-350D。
+    # AMD E-350D, missed by the Version 2 rule.
     elseif ($name -match '^AMD\s+E-350D(?:\s+APU)?(?:\s|$)') {
         $newClass = "named_cpu_product"
         $newReason = "AMD E-350D APU named product candidate"
         $rule = "amd_e350d"
     }
-    # AMD FirePro A320 APU。GPU製品名ではなくAPU型番を含む候補として分類する。
+    # AMD FirePro A320 APU.
     elseif ($name -match '^AMD\s+FirePro\s+A320\s+APU(?:\s|$)') {
         $newClass = "named_cpu_product"
         $newReason = "AMD FirePro A320 APU named product candidate"
@@ -109,7 +109,7 @@ foreach ($row in $rows) {
     }
 }
 
-# 第2版の全列を維持し、別名ファイルとして出力する。
+# Preserve all Version 2 columns and write to a separate output file.
 $rows | Export-Csv -LiteralPath $OutputPath -NoTypeInformation -Encoding UTF8
 
 $classNames = @(
@@ -180,4 +180,4 @@ Write-Host ""
 Write-Host "Output CSV   : $OutputPath"
 Write-Host "Summary JSON : $SummaryPath"
 Write-Host ""
-Write-Host "注意: 第2版CSVを入力にした差分監査です。本番DB・元CSVは変更していません。"
+Write-Host "Input is Version 2 audit CSV. Production DB and source CSV were not modified."
