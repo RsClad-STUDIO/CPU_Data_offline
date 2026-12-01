@@ -1,4 +1,5 @@
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
@@ -7,6 +8,7 @@ from unittest.mock import patch
 import requests
 
 from cpu_data.application import update as updater
+from cpu_data.infrastructure import database
 
 
 PASSMARK_HTML = """
@@ -350,6 +352,70 @@ class UpdaterParserTests(unittest.TestCase):
             updater.run_update()
 
         self.assertEqual(fetch_nano.call_count, 2)
+
+
+    def test_cancelled_update_checkpoint_persists_and_resumes_in_sqlite(self):
+        items = [
+            {"name": "Intel Core i5-1", "passmark_score": 100, "detail_url": "passmark-1"},
+            {"name": "Intel Core i5-2", "passmark_score": 200, "detail_url": "passmark-2"},
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "cpu.db"
+            token = updater.CancellationToken()
+            first_events = []
+
+            def cancel_after_first_cpu(event):
+                first_events.append(event)
+                if (
+                    isinstance(event, updater.UpdateProgress)
+                    and event.cpu_name == "Intel Core i5-1"
+                ):
+                    token.cancel()
+
+            with patch.object(database, "DB_PATH", str(database_path)), \
+                 patch.object(updater, "fetch_cpu_list", return_value=items), \
+                 patch.object(updater, "fetch_nanoreview", return_value={}) as fetch_nano, \
+                 patch.object(updater, "BATCH_SIZE", 1):
+                cancelled = updater.run_update(
+                    event_handler=cancel_after_first_cpu,
+                    cancellation_token=token,
+                    request_delay_seconds=0,
+                )
+
+                self.assertEqual(cancelled.status, "cancelled")
+                self.assertEqual(database.count_cpus(), 1)
+                self.assertEqual(
+                    database.get_meta("update_checkpoint"),
+                    "Intel Core i5-1",
+                )
+                self.assertEqual(database.get_meta("update_in_progress"), "true")
+
+                resumed_events = []
+                completed = updater.run_update(
+                    event_handler=resumed_events.append,
+                    request_delay_seconds=0,
+                )
+
+                self.assertEqual(completed.status, "completed")
+                self.assertEqual(completed.processed, 1)
+                self.assertEqual(database.count_cpus(), 2)
+                self.assertEqual(database.get_meta("update_checkpoint"), "")
+                self.assertEqual(database.get_meta("update_in_progress"), "false")
+
+                started = next(
+                    event for event in resumed_events
+                    if isinstance(event, updater.UpdateStarted)
+                )
+                self.assertEqual(started.start_index, 1)
+                self.assertEqual(fetch_nano.call_count, 2)
+                self.assertEqual(
+                    [call.args[0] for call in fetch_nano.call_args_list],
+                    [
+                        updater._nanoreview_url("Intel Core i5-1"),
+                        updater._nanoreview_url("Intel Core i5-2"),
+                    ],
+                )
 
 
 if __name__ == "__main__":
