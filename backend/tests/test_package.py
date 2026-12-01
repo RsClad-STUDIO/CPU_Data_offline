@@ -27,6 +27,14 @@ class PackageLayoutTests(unittest.TestCase):
         self.assertFalse(hasattr(csv_import, "apply_csv_import"))
         self.assertFalse(hasattr(csv_import, "CSVImportResult"))
 
+    def test_csv_apply_harness_is_confined_to_test_support(self):
+        from support import csv_apply_harness
+
+        tests_root = Path(__file__).resolve().parent
+        harness_path = Path(csv_apply_harness.__file__).resolve()
+        self.assertEqual(harness_path.parent, tests_root / "support")
+        self.assertNotIn("src", harness_path.relative_to(tests_root.parent).parts)
+
 
 if __name__ == "__main__":
     unittest.main()
