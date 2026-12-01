@@ -379,13 +379,19 @@ class CLITests(unittest.TestCase):
     def test_update_adapter_converts_ctrl_c_to_cancelled_exit(self):
         result = SimpleNamespace(status="cancelled")
         observed_tokens = []
-        wait_calls = 0
+        initial_wait_calls = 0
+        cancellation_wait_calls = 0
         real_wait = threading.Event.wait
 
-        def interrupt_first_wait(worker_done, timeout):
-            nonlocal wait_calls
-            wait_calls += 1
-            if wait_calls == 1:
+        def interrupt_initial_wait(worker_done, timeout):
+            nonlocal initial_wait_calls
+            initial_wait_calls += 1
+            raise KeyboardInterrupt
+
+        def interrupt_once_during_cancellation(worker_done, timeout):
+            nonlocal cancellation_wait_calls
+            cancellation_wait_calls += 1
+            if cancellation_wait_calls == 1:
                 raise KeyboardInterrupt
             return real_wait(worker_done, timeout)
 
@@ -396,7 +402,11 @@ class CLITests(unittest.TestCase):
             return result
 
         with (
-            patch.object(cli, "_wait_for_worker_done", side_effect=interrupt_first_wait),
+            patch.object(cli, "_wait_for_worker_done", side_effect=interrupt_initial_wait),
+            patch.object(
+                cli, "_wait_for_worker_cancellation",
+                side_effect=interrupt_once_during_cancellation,
+            ),
             patch.object(cli.update_service, "run_update", side_effect=wait_for_cancellation),
             patch.object(cli, "_event_to_stderr"),
             patch("sys.stderr", new_callable=io.StringIO),
@@ -407,7 +417,8 @@ class CLITests(unittest.TestCase):
         self.assertEqual(code, 130)
         self.assertEqual(len(observed_tokens), 1)
         self.assertTrue(observed_tokens[0].is_cancelled)
-        self.assertGreaterEqual(wait_calls, 2)
+        self.assertEqual(initial_wait_calls, 1)
+        self.assertGreaterEqual(cancellation_wait_calls, 2)
 
 
 if __name__ == "__main__":
