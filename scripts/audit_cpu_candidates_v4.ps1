@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$InputPath = (Join-Path $env:TEMP "cpu_candidate_audit_v3.csv")
+    [string]$InputPath = (Join-Path $env:TEMP "cpu_candidate_audit_v3.csv"),
+    [string]$OutputDirectory = $env:TEMP
 )
 
 $ErrorActionPreference = "Stop"
@@ -89,56 +90,94 @@ foreach ($row in $rows) {
     })
 }
 
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+    throw "OutputDirectory cannot be empty."
+}
+if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
+    New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+}
+
+$baseName = "cpu_candidate_audit_v4_{0}" -f $timestamp
+$allCsvPath = Join-Path $OutputDirectory ($baseName + "_all_suggestions.csv")
+$manualCsvPath = Join-Path $OutputDirectory ($baseName + "_manual_review.csv")
+$reportPath = Join-Path $OutputDirectory ($baseName + "_report.txt")
+
+$reviewRows |
+    Sort-Object suggested_bucket, cpu_name |
+    Export-Csv -LiteralPath $allCsvPath -NoTypeInformation -Encoding UTF8
+
+$manualRows = @(
+    $reviewRows |
+        Where-Object { $_.suggested_bucket -eq "needs_manual_review" } |
+        Sort-Object cpu_name
+)
+$manualRows |
+    Export-Csv -LiteralPath $manualCsvPath -NoTypeInformation -Encoding UTF8
+
+$report = New-Object System.Collections.Generic.List[string]
+$report.Add("CPU candidate audit v4 - review suggestions only")
+$report.Add(("Generated: {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss")))
+$report.Add(("Input CSV: {0}" -f (Resolve-Path -LiteralPath $InputPath).Path))
+$report.Add(("Input rows: {0}" -f $rows.Count))
+$report.Add("")
+$report.Add("Suggested bucket counts:")
+$bucketTable = @(
+    $reviewRows |
+        Group-Object suggested_bucket |
+        Sort-Object Name |
+        Select-Object @{N="Bucket";E={$_.Name}}, @{N="Count";E={$_.Count}}
+)
+$report.Add(($bucketTable | Format-Table -AutoSize | Out-String).TrimEnd())
+$report.Add("")
+$report.Add("Rule counts:")
+$ruleTable = @(
+    $reviewRows |
+        Where-Object { $_.matched_rule -ne "no_safe_rule" } |
+        Group-Object matched_rule |
+        Sort-Object Name |
+        Select-Object @{N="Rule";E={$_.Name}}, @{N="Count";E={$_.Count}}
+)
+$report.Add(($ruleTable | Format-Table -AutoSize | Out-String).TrimEnd())
+$report.Add("")
+$report.Add("Source category counts by suggested bucket:")
+$categoryTable = @(
+    $reviewRows |
+        Group-Object suggested_bucket, source_category |
+        Sort-Object Name |
+        Select-Object @{N="BucketAndCategory";E={$_.Name}}, @{N="Count";E={$_.Count}}
+)
+$report.Add(($categoryTable | Format-Table -AutoSize | Out-String).TrimEnd())
+$report.Add("")
+$report.Add(("Unresolved names (manual review): {0}" -f $manualRows.Count))
+foreach ($row in $manualRows) {
+    $report.Add(("[{0}] {1} <{2}>" -f $row.row_number, $row.cpu_name, $row.source_category))
+}
+$report.Add("")
+$report.Add("Candidate names by suggested bucket:")
+foreach ($group in ($reviewRows | Where-Object { $_.suggested_bucket -ne "needs_manual_review" } | Group-Object suggested_bucket | Sort-Object Name)) {
+    $report.Add("")
+    $report.Add(("--- {0} ({1}) ---" -f $group.Name, $group.Count))
+    foreach ($row in ($group.Group | Sort-Object cpu_name)) {
+        $report.Add(("[{0}] {1} | {2} | {3}" -f $row.row_number, $row.cpu_name, $row.source_category, $row.matched_rule))
+    }
+}
+$report.Add("")
+$report.Add("Suggestions are heuristic triage, not verified product identities or DB-import approval.")
+$report.Add("The input CSV and databases are not modified.")
+$report | Set-Content -LiteralPath $reportPath -Encoding UTF8
+
 Write-Host ""
 Write-Host "CPU candidate audit v4 - review suggestions only" -ForegroundColor Green
 Write-Host ("Input rows: {0}" -f $rows.Count)
-Write-Host "No files are created. Input CSV and databases are not modified."
+Write-Host ("Suggested bucket counts:")
+$bucketTable | Format-Table -AutoSize
+Write-Host ("Unresolved names: {0}" -f $manualRows.Count)
 Write-Host ""
-Write-Host "Suggested bucket counts:"
-$reviewRows |
-    Group-Object suggested_bucket |
-    Sort-Object Name |
-    Select-Object @{N="Bucket";E={$_.Name}}, @{N="Count";E={$_.Count}} |
-    Format-Table -AutoSize
-
-Write-Host "Rule counts:"
-$reviewRows |
-    Where-Object { $_.matched_rule -ne "no_safe_rule" } |
-    Group-Object matched_rule |
-    Sort-Object Name |
-    Select-Object @{N="Rule";E={$_.Name}}, @{N="Count";E={$_.Count}} |
-    Format-Table -AutoSize
-
-Write-Host "Source category counts by suggested bucket:"
-$reviewRows |
-    Group-Object suggested_bucket, source_category |
-    Sort-Object Name |
-    Select-Object @{N="BucketAndCategory";E={$_.Name}}, @{N="Count";E={$_.Count}} |
-    Format-Table -AutoSize
-
-Write-Host "Unresolved names (manual review):"
-$reviewRows |
-    Where-Object { $_.suggested_bucket -eq "needs_manual_review" } |
-    Sort-Object cpu_name |
-    ForEach-Object {
-        Write-Host ("[{0}] {1} <{2}>" -f $_.row_number, $_.cpu_name, $_.source_category)
-    }
-
+Write-Host "Output files:"
+Write-Host ("All suggestions : {0}" -f $allCsvPath)
+Write-Host ("Manual review   : {0}" -f $manualCsvPath)
+Write-Host ("Full report     : {0}" -f $reportPath)
 Write-Host ""
-Write-Host "Candidate names by suggested bucket:"
-$reviewRows |
-    Where-Object { $_.suggested_bucket -ne "needs_manual_review" } |
-    Group-Object suggested_bucket |
-    Sort-Object Name |
-    ForEach-Object {
-        Write-Host ""
-        Write-Host ("--- {0} ({1}) ---" -f $_.Name, $_.Count)
-        $_.Group |
-            Sort-Object cpu_name |
-            ForEach-Object {
-                Write-Host ("[{0}] {1} | {2}" -f $_.row_number, $_.cpu_name, $_.matched_rule)
-            }
-    }
-
-Write-Host ""
+Write-Host "Input CSV and databases were not modified."
 Write-Host "Suggestions are heuristic triage, not verified product identities or DB-import approval."
