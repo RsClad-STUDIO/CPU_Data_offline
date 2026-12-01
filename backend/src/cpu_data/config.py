@@ -1,10 +1,11 @@
 """Centralized, cross-platform application settings."""
-from dataclasses import dataclass
+
 import math
 import os
 import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
