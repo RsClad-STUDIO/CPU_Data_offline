@@ -50,7 +50,7 @@ class CSVMapperTests(unittest.TestCase):
         for score in ("15,96", "1,23,456", "1234,567"):
             with self.subTest(score=score):
                 preview = preview_csv(
-                    f"CPU Name,PassMark Score\\nIntel Core i7-13700K,{score}\\n".encode()
+                    f'CPU Name,PassMark Score\nIntel Core i7-13700K,"{score}"\n'.encode()
                 )
                 self.assertEqual(preview.rows[0].status, "error")
 
