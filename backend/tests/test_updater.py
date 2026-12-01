@@ -84,6 +84,10 @@ class UpdaterParserTests(unittest.TestCase):
         self.assertEqual(row["process"], "10 nm")
         self.assertEqual(row["memory_support"], "DDR5-5600 DDR4-3200")
         self.assertEqual(row["igpu"], "Intel UHD Graphics 770")
+        self.assertEqual(
+            row["source_url"],
+            "https://www.cpubenchmark.net/cpu.php?id=1",
+        )
         self.assertNotEqual(row["family"], specs["l3 cache"])
 
     def test_nanoreview_404_is_a_miss(self):
