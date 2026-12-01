@@ -171,6 +171,7 @@ def _run_update_in_adapter(fast=False):
     token = update_service.CancellationToken()
     outcomes = queue.Queue(maxsize=1)
     events = queue.Queue()
+    worker_done = threading.Event()
 
     def worker():
         try:
@@ -183,6 +184,9 @@ def _run_update_in_adapter(fast=False):
             outcomes.put(("error", error))
         else:
             outcomes.put(("result", result))
+        finally:
+            # Signal only after the outcome has been placed in the queue.
+            worker_done.set()
 
     def drain_events():
         while True:
@@ -195,26 +199,26 @@ def _run_update_in_adapter(fast=False):
     thread = threading.Thread(target=worker, name="cpu-data-update", daemon=True)
     thread.start()
     try:
-        while thread.is_alive():
-            thread.join(0.2)
+        while not worker_done.wait(0.2):
             drain_events()
     except KeyboardInterrupt:
         token.cancel()
         print("中断要求を送信しました。保存処理の完了を待っています...", file=sys.stderr)
-        while thread.is_alive():
+        # Do not use Thread.join()/is_alive() as the completion signal here:
+        # KeyboardInterrupt during join can leave the thread's internal state
+        # unsuitable for a reliable is_alive() check on CPython.
+        while not worker_done.wait(0.2):
             try:
-                thread.join(0.2)
+                drain_events()
             except KeyboardInterrupt:
-                # A second Ctrl+C must not abandon the worker while it is
-                # flushing its final batch and checkpoint.
+                # Keep waiting so the worker can flush its batch and checkpoint.
                 continue
-            drain_events()
     drain_events()
 
     try:
         outcome_type, outcome = outcomes.get_nowait()
     except queue.Empty as error:
-        raise RuntimeError("更新ワーカーが結果を通知せずに終了しました") from error
+        raise RuntimeError("更新ワーカーが完了通知後に結果を返しませんでした") from error
 
     if outcome_type == "error":
         if isinstance(outcome, KeyboardInterrupt):
@@ -225,7 +229,6 @@ def _run_update_in_adapter(fast=False):
     if outcome.status == "cancelled":
         return outcome, 130
     return outcome, 0
-
 
 def _json_output(command, ok, data=None, error=None, warnings=None, exit_code=None):
     payload = {
