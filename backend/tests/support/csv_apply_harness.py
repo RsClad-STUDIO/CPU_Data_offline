@@ -1,4 +1,9 @@
-"""Test-only CSV apply harness; this module is excluded from the runtime package."""
+"""Test-only CSV apply harness; never use this module as a production write path.
+
+Path and file-identity checks below are best-effort regression guards, not a
+security boundary or a complete TOCTOU defense. Production CSV Apply remains
+disabled in the runtime package.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -28,11 +33,11 @@ class CSVImportResult:
 
 
 def _absolute_path_without_links(path: str | Path) -> Path:
-    """Return an absolute lexical path, rejecting symlinks and reparse points.
+    """Best-effort test guard against links; not a production security boundary.
 
-    Check every existing path component with lstat so links inside the
-    temporary root are rejected too. This is defense in depth; it does not
-    provide an atomic guarantee against a hostile process changing the path.
+    Check every existing path component with lstat so deterministic link
+    cases are rejected in regression tests. The check is not atomic with the
+    later SQLite open and cannot eliminate a hostile path-replacement race.
     """
     absolute = Path(os.path.abspath(os.path.expanduser(os.fspath(path))))
     current = Path(absolute.anchor)
@@ -108,9 +113,9 @@ def _open_existing_import_database(database_path: str | Path) -> sqlite3.Connect
         timeout=30,
     )
     try:
-        # Detect a path replacement that remains in place while SQLite opens
-        # the database. This does not eliminate the residual TOCTOU window:
-        # SQLite's native file handle is not exposed by Python's public API.
+        # Detect some deterministic path replacements in tests. This does
+        # not bind SQLite to the inspected file object and is not complete
+        # TOCTOU protection; Python sqlite3 does not expose that native handle.
         _absolute_path_without_links(path)
         after_identity = _temporary_database_identity(path)
         if after_identity != before_identity:
