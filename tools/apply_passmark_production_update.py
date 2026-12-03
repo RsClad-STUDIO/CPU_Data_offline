@@ -7,12 +7,12 @@ PassMark ID extracted from the production source_url and the staging aliases.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -564,7 +564,7 @@ def main(argv: list[str] | None = None) -> int:
         backup = _apply(production_path, staging_path, production, staging, plan)
         print(f"\nMigration and PassMark update completed. Verified backup: {backup}")
         return 0
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - top-level migration safety boundary
         print(f"\nPassMark production migration stopped: {error}", file=sys.stderr)
         return 1
 
