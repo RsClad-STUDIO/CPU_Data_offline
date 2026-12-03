@@ -181,9 +181,9 @@ def _write_report(path: str | Path, report: dict[str, object]) -> Path:
     destination = Path(path).expanduser()
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Refuse overwrite so a previous audit report is never silently lost.
-    with destination.open("x", encoding="utf-8", newline="\\n") as stream:
+    with destination.open("x", encoding="utf-8", newline="\n") as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2)
-        stream.write("\\n")
+        stream.write("\n")
     return destination
 
 
