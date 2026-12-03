@@ -1,10 +1,10 @@
-import sqlite3
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
-from unittest.mock import patch
 from pathlib import Path
+from unittest.mock import patch
 
 from cpu_data.infrastructure import database as db
 
