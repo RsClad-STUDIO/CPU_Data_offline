@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import requests
-
 from cpu_data.infrastructure import http
 
 
