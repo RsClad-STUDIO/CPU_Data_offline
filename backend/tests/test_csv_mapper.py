@@ -22,6 +22,28 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(row.record.passmark_score, 45646)
 
 
+    def test_maps_all_passmark_mega_list_columns(self):
+        preview = preview_csv(
+            b"CPU Name,Number of Sockets,Cores,Price,CPU Mark,CPU Value,Thread Mark,Thread Value,TDP (W),Power Perf.,Test Date,Socket,Category\n"
+            b'CPU A,Single,8,"$100","9,999",12.5,737,0.92,65,150,Nov 2026,LGA1700,Desktop\n'
+        )
+        self.assertEqual(preview.rows[0].status, "new")
+        record = preview.rows[0].record
+        self.assertEqual(record.name, "CPU A")
+        self.assertEqual(record.number_of_sockets, "Single")
+        self.assertEqual(record.cores, "8")
+        self.assertEqual(record.price, "$100")
+        self.assertEqual(record.passmark_score, 9999)
+        self.assertEqual(record.cpu_value, "12.5")
+        self.assertEqual(record.thread_mark, 737)
+        self.assertEqual(record.thread_value, "0.92")
+        self.assertEqual(record.tdp, "65")
+        self.assertEqual(record.power_perf, "150")
+        self.assertEqual(record.test_date, "Nov 2026")
+        self.assertEqual(record.socket, "LGA1700")
+        self.assertEqual(record.category, "Desktop")
+        self.assertEqual(preview.unknown_columns, ())
+
     def test_maps_processor_type_headers_and_normalizes_case(self):
         preview = preview_csv(b"CPU Name,Product Type\nExample SoC,SOC\n")
         self.assertEqual(preview.rows[0].status, "new")
