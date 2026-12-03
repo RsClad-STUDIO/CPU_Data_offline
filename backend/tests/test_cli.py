@@ -1,8 +1,8 @@
 import io
 import json
 import sys
-import threading
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,9 +14,11 @@ from cpu_data.application import update as updater
 
 class CLITests(unittest.TestCase):
     def test_conflicting_update_modes_are_rejected(self):
-        with patch.object(sys, "argv", ["cpu_lookup.py", "--fast", "--update"]):
-            with self.assertRaises(SystemExit) as raised:
-                cli.main()
+        with (
+            patch.object(sys, "argv", ["cpu_lookup.py", "--fast", "--update"]),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            cli.main()
         self.assertEqual(raised.exception.code, 2)
 
     def test_update_flags_are_rejected_with_other_commands(self):
@@ -25,9 +27,12 @@ class CLITests(unittest.TestCase):
             ["cpu_lookup.py", "stats", "--update"],
             ["cpu_lookup.py", "i7-13700K", "--fast"],
         ):
-            with self.subTest(args=args), patch.object(sys, "argv", args):
-                with self.assertRaises(SystemExit) as raised:
-                    cli.main()
+            with (
+                self.subTest(args=args),
+                patch.object(sys, "argv", args),
+                self.assertRaises(SystemExit) as raised,
+            ):
+                cli.main()
             self.assertEqual(raised.exception.code, 2)
 
     def test_legacy_search_does_not_create_or_query_a_missing_database(self):
@@ -70,9 +75,11 @@ class CLITests(unittest.TestCase):
             run_update.assert_not_called()
 
     def test_help_exits_successfully(self):
-        with patch.object(sys, "argv", ["cpu_lookup.py", "--help"]):
-            with self.assertRaises(SystemExit) as raised:
-                cli.main()
+        with (
+            patch.object(sys, "argv", ["cpu_lookup.py", "--help"]),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            cli.main()
         self.assertEqual(raised.exception.code, 0)
 
     def test_search_json_uses_application_query_service(self):
