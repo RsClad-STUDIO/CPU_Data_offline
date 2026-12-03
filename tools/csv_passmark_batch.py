@@ -150,7 +150,7 @@ def run_batch(
             "name": Path(csv_source).name if isinstance(csv_source, (str, Path)) else None,
             "sha256": preview.sha256,
             "encoding": preview.encoding,
-            "delimiter": "\\\\t" if preview.delimiter == "\\t" else preview.delimiter,
+            "delimiter": "\\t" if preview.delimiter == "\t" else preview.delimiter,
         },
         "passmark": {
             "url": CPU_LIST_URL,
@@ -193,11 +193,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("csv", help="CSV file path (production cpu.db is never used)")
     parser.add_argument("--encoding", help="Force CSV encoding, e.g. cp932")
-    parser.add_argument("--delimiter", choices=[",", "\\\\t", ";"], default=",")
+    parser.add_argument("--delimiter", choices=[",", "\\t", ";"], default=",")
     parser.add_argument("--report", required=True, help="New JSON report path; existing files are not overwritten")
     args = parser.parse_args(argv)
 
-    delimiter = "\\t" if args.delimiter == "\\\\t" else args.delimiter
+    delimiter = "\t" if args.delimiter == "\\t" else args.delimiter
     try:
         report = run_batch(args.csv, encoding=args.encoding, delimiter=delimiter)
         report_path = _write_report(args.report, report)
