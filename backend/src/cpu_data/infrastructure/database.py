@@ -1,17 +1,17 @@
 """SQLite persistence layer for CPU records; public functions remain CLI-compatible."""
 from __future__ import annotations
 
-from contextlib import contextmanager, closing
-from datetime import datetime, timezone
 import os
-from pathlib import Path
-import sqlite3
 import re
+import sqlite3
 import tempfile
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 
 from ..config import SETTINGS
-from ..domain.identity import normalize_cpu_name
 from ..domain.cpu import PROCESSOR_TYPES
+from ..domain.identity import normalize_cpu_name
 from ..domain.missing_values import normalize_optional_text
 
 PROJECT_ROOT = os.fspath(SETTINGS.project_root)
@@ -137,9 +137,12 @@ def _merge(rows):
     merged = {c: ordered[0][c] for c in CPU_COLUMNS}
     for row in ordered[1:]:
         for column in CPU_COLUMNS:
-            if column != "updated_at" and merged[column] in (None, ""):
-                if row[column] not in (None, ""):
-                    merged[column] = row[column]
+            if (
+                column != "updated_at"
+                and merged[column] in (None, "")
+                and row[column] not in (None, "")
+            ):
+                merged[column] = row[column]
     scored = [r for r in rows if r["passmark_score"] is not None]
     if scored:
         newest = max(scored, key=lambda r: (_timestamp_key(r["updated_at"]), -int(r["id"])))
