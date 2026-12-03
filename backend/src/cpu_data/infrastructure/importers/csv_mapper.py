@@ -233,6 +233,11 @@ def preview_csv(
                 record_values = {
                     **dict(canonical), **record.to_mapping(), 'name': canonical['name']
                 }
+                # PassMark is maintained by the online updater. A CSV alias
+                # may refresh descriptive fields, but must not replace that
+                # online score with a potentially stale CSV value.
+                if canonical.get("passmark_score") is not None:
+                    record_values["passmark_score"] = canonical["passmark_score"]
                 if record_values.get("processor_type") is None:
                     record_values["processor_type"] = canonical.get("processor_type")
                 record = CPURecord.from_mapping(record_values)
