@@ -1,12 +1,13 @@
 """Map CSV columns to CPU records and classify rows without database access."""
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-from dataclasses import dataclass
-from pathlib import Path
 import re
 import unicodedata
-from typing import Any, Iterable, Mapping
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from ...domain.cpu import CPURecord
 from ...domain.identity import normalize_cpu_name
