@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import sqlite3
 import tempfile
+from pathlib import Path
 
 from .config import PROJECT_ROOT, SETTINGS, load_settings
 from .infrastructure import database
@@ -22,7 +22,7 @@ def _load_saved_settings() -> dict:
     try:
         data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError("settings root must be an object")
+            raise TypeError("settings root must be an object")
         return data
     except FileNotFoundError:
         return {}
@@ -78,7 +78,7 @@ def _save_path(path: Path) -> None:
             existing = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
             if not isinstance(existing, dict):
                 raise ValueError("settings root must be an object")
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             raise RuntimeError(f"既存の設定ファイルが破損しているため更新できません: {SETTINGS_FILE}")
     existing["database_path"] = str(path.resolve())
     fd, temporary = tempfile.mkstemp(prefix="settings-", suffix=".tmp", dir=SETTINGS_FILE.parent)
