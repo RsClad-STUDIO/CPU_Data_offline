@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from cpu_data.infrastructure import database
-from tools.csv_passmark_batch import match_passmark_scores, run_batch, _write_report
 from cpu_data.infrastructure.importers.csv_mapper import preview_csv
+from tools.csv_passmark_batch import match_passmark_scores, run_batch, _write_report
 
 
 class CSVPassMarkBatchTests(unittest.TestCase):
@@ -33,6 +34,15 @@ class CSVPassMarkBatchTests(unittest.TestCase):
         self.assertEqual(records[0].passmark_score, 12000)
         self.assertEqual(len(details["unmatched"]), 1)
 
+    def test_invalid_passmark_score_retains_csv_score(self):
+        preview = preview_csv(b"CPU Name,CPU Mark\nIntel Core i5-12400,12000\n")
+        records, details = match_passmark_scores(preview, [
+            {"name": "Intel Core i5-12400", "passmark_score": None},
+        ])
+
+        self.assertEqual(records[0].passmark_score, 12000)
+        self.assertEqual(details["unmatched"][0]["reason"], "PassMark row has no valid integer score")
+
     def test_multiple_passmark_exact_keys_are_not_auto_matched(self):
         preview = preview_csv(b"CPU Name,CPU Mark\nIntel Core i5-12400,12000\n")
         records, details = match_passmark_scores(preview, [
@@ -57,16 +67,19 @@ class CSVPassMarkBatchTests(unittest.TestCase):
     def test_run_batch_uses_and_cleans_its_own_temporary_database(self):
         csv_bytes = b"CPU Name,CPU Mark\nIntel Core i7-13700K,15000\n"
         with tempfile.TemporaryDirectory() as root:
-            original_db_path = database.DB_PATH
-            report = run_batch(
-                csv_bytes,
-                fetch_rows=lambda: [
-                    {"name": "Intel Core i7-13700K", "passmark_score": 32000},
-                ],
-                temp_parent=root,
-            )
-            self.assertEqual(database.DB_PATH, original_db_path)
-            self.assertEqual(list(Path(root).iterdir()), [])
+            protected_db = Path(root) / "configured-cpu.db"
+            protected_db.write_bytes(b"do-not-touch")
+            with patch.object(database, "DB_PATH", str(protected_db)):
+                report = run_batch(
+                    csv_bytes,
+                    fetch_rows=lambda: [
+                        {"name": "Intel Core i7-13700K", "passmark_score": 32000},
+                    ],
+                    temp_parent=root,
+                )
+                self.assertEqual(database.DB_PATH, str(protected_db))
+            self.assertEqual(protected_db.read_bytes(), b"do-not-touch")
+            self.assertEqual(list(Path(root).iterdir()), [protected_db])
             self.assertEqual(report["temporary_database"]["cpu_count"], 1)
             self.assertTrue(report["temporary_database"]["verified"])
             self.assertFalse(report["temporary_database"]["retained"])
