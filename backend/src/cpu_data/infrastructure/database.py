@@ -742,6 +742,20 @@ def list_source_aliases(cpu_id: int):
         ).fetchall()
 
 
+def resolve_source_alias_by_record_id(source: str, source_record_id: str):
+    """Resolve one source record ID to its canonical CPU, or return None."""
+    namespace = _normalize_source(source)
+    if not isinstance(source_record_id, str) or not source_record_id.strip():
+        raise ValueError("source_record_id must be a non-empty string")
+    with _readonly_connection() as conn:
+        return conn.execute(
+            "SELECT a.*, c.name AS canonical_name, c.id AS canonical_id "
+            "FROM cpu_source_aliases a JOIN cpus c ON c.id = a.cpu_id "
+            "WHERE a.source = ? AND a.source_record_id = ?",
+            (namespace, source_record_id.strip()),
+        ).fetchone()
+
+
 def set_meta(key: str, value: str):
     with _connection() as conn:
         conn.execute("""
