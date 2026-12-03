@@ -326,6 +326,11 @@ def verify_database() -> tuple[bool, str]:
                 "SELECT sql FROM sqlite_master WHERE type='table' AND name='cpus'"
             ).fetchone()
             type_sql = type_sql_row[0] if type_sql_row else ""
+            # SQLite column collations affect CHECK comparisons. In particular,
+            # NOCASE would permit values such as "CPU" despite the exact literal
+            # allow-list below. The current cpus schema defines no collations.
+            if re.search(r"\\bCOLLATE\\b", type_sql, flags=re.IGNORECASE):
+                return False, "schema_invalid"
             check_expressions = re.findall(
                 r"CHECK\s*\(\s*processor_type\s+IN\s*\(([^()]*)\)\s*\)",
                 type_sql,
