@@ -12,9 +12,15 @@ from dataclasses import dataclass
 from ..config import SETTINGS
 from ..domain.cpu import CPURecord
 from ..infrastructure.database import (
-    init_db, upsert_many, set_meta, get_meta, count_cpus,
-    get_cpu_by_name, add_source_alias, resolve_source_alias,
+    add_source_alias,
+    count_cpus,
+    get_cpu_by_name,
+    get_meta,
+    init_db,
+    resolve_source_alias,
     resolve_source_alias_by_record_id,
+    set_meta,
+    upsert_many,
 )
 from ..infrastructure.http import get as _get, HEADERS, SESSION  # noqa: F401 - compatibility exports used by callers/tests
 from ..infrastructure.sources import nanoreview, passmark
