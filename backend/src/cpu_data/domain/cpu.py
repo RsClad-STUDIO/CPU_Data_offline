@@ -1,6 +1,6 @@
 """Typed CPU record used between source adapters and persistence."""
-from dataclasses import asdict, dataclass
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from .missing_values import normalize_optional_text
@@ -62,7 +62,7 @@ class CPURecord:
     def from_mapping(cls, values: Mapping[str, Any]) -> "CPURecord":
         name = values.get("name")
         if not isinstance(name, str):
-            raise ValueError("CPU name must be a string")
+            raise TypeError("CPU name must be a string")
         score = values.get("passmark_score")
         if score is not None:
             if isinstance(score, bool):
