@@ -28,7 +28,7 @@ from .csv_import import (
 )
 
 PASSMARK_SOURCE = "passmark"
-PASSMARK_PROFILE = "passmark-csv-enrichment-v1"
+PASSMARK_PROFILE = "passmark-csv-full-import-v2"
 ENRICHABLE_FIELDS = (
     "number_of_sockets", "cores", "price", "passmark_score", "cpu_value",
     "thread_mark", "thread_value", "tdp", "power_perf", "test_date",
@@ -57,7 +57,7 @@ class PassMarkCSVEnrichmentResult:
     unmatched_rows: int
     updated_rows: int
     unchanged_rows: int
-    filled_fields: Mapping[str, int]
+    applied_fields: Mapping[str, int]
     cpu_count: int
     backup_path: str | None
 
@@ -178,7 +178,7 @@ def _logical_database_fingerprint(connection: sqlite3.Connection) -> str:
 def _build_update_plan(
     connection: sqlite3.Connection,
     preview: CSVPreview,
-) -> tuple[dict[int, dict[str, str]], int, int]:
+) -> tuple[dict[int, dict[str, object]], int, int]:
     counts = preview.counts
     if counts["ambiguous"] or counts["error"]:
         raise ValueError(
@@ -302,7 +302,7 @@ def apply_passmark_csv_enrichment(
             unmatched_rows=unmatched_rows,
             updated_rows=0,
             unchanged_rows=matched_rows,
-            filled_fields={field: 0 for field in ENRICHABLE_FIELDS},
+            applied_fields={field: 0 for field in ENRICHABLE_FIELDS},
             cpu_count=before_count,
             backup_path=None,
         )
@@ -318,7 +318,7 @@ def apply_passmark_csv_enrichment(
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 30000")
-    filled_fields = {field: 0 for field in ENRICHABLE_FIELDS}
+    applied_fields = {field: 0 for field in ENRICHABLE_FIELDS}
     updated_rows = 0
     unchanged_rows = 0
 
@@ -351,7 +351,7 @@ def apply_passmark_csv_enrichment(
             )
             updated_rows += 1
             for field in fields:
-                filled_fields[field] += 1
+                applied_fields[field] += 1
 
         unchanged_rows = matched_rows - updated_rows
         after_count = int(
@@ -393,7 +393,7 @@ def apply_passmark_csv_enrichment(
         unmatched_rows=unmatched_rows,
         updated_rows=updated_rows,
         unchanged_rows=unchanged_rows,
-        filled_fields=filled_fields,
+        applied_fields=applied_fields,
         cpu_count=final_count,
         backup_path=str(backup_path),
     )
