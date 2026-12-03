@@ -44,6 +44,19 @@ def _parse_cpu_list_html(html: str) -> list:
             "detail_url": detail_url,
             "source_record_id": source_record_id,
         })
+    # A source ID is safe for identity resolution only when it occurs once
+    # in the fetched snapshot. If PassMark duplicates an ID across rows, leave
+    # every conflicting row on exact-name fallback rather than choosing one.
+    id_counts = {}
+    for item in results:
+        record_id = item["source_record_id"]
+        if record_id:
+            id_counts[record_id] = id_counts.get(record_id, 0) + 1
+    for item in results:
+        record_id = item["source_record_id"]
+        if record_id and id_counts[record_id] > 1:
+            item["source_record_id"] = None
+
     if not results:
         raise DataSourceParseError("PassMark CPU table contained no recognizable rows")
     return results
