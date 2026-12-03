@@ -121,7 +121,7 @@ def _timestamp_key(value):
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+            parsed = parsed.replace(tzinfo=timezone.utc)  # noqa: UP017 - retain Python 3.10 compatibility
         return parsed.timestamp()
     except (TypeError, ValueError, OverflowError):
         return 0.0
@@ -235,7 +235,7 @@ def _migrate_name_key(conn):
         ).fetchall()
         merged = _merge(group)
         survivor = max(group, key=_completeness)["id"]
-        archived_at = datetime.now(timezone.utc).isoformat()
+        archived_at = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - retain Python 3.10 compatibility
         for row in group:
             if row["id"] == survivor:
                 continue
@@ -578,7 +578,7 @@ def _backup_before_schema_upgrade():
             )
         return None
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")  # noqa: UP017 - retain Python 3.10 compatibility
     destination = path.with_name(f"{path.name}.pre-v{SCHEMA_VERSION}-{timestamp}.bak")
     return backup_database(destination)
 
@@ -698,7 +698,7 @@ def _prepare(data):
         record["processor_type"] = processor_type.strip().casefold()
     else:
         record["processor_type"] = None
-    record["updated_at"] = datetime.now(timezone.utc).isoformat()
+    record["updated_at"] = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - retain Python 3.10 compatibility
     return record
 
 
@@ -747,7 +747,7 @@ def add_source_alias(
     if not isinstance(source_name, str) or not source_name.strip():
         raise ValueError("source_name must be a non-empty string")
     key = normalize_cpu_name(source_name)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - retain Python 3.10 compatibility
     with _connection() as conn:
         if conn.execute("SELECT 1 FROM cpus WHERE id = ?", (cpu_id,)).fetchone() is None:
             raise ValueError("CPU record does not exist")
