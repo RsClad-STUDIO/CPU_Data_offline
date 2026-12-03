@@ -327,7 +327,7 @@ def verify_database() -> tuple[bool, str]:
             ).fetchone()
             type_sql = type_sql_row[0] if type_sql_row else ""
             check_expressions = re.findall(
-                r"CHECK\\s*\\(\\s*processor_type\\s+IN\\s*\\(([^()]*)\\)\\s*\\)",
+                r"CHECK\s*\(\s*processor_type\s+IN\s*\(([^()]*)\)\s*\)",
                 type_sql,
                 flags=re.IGNORECASE,
             )
@@ -335,7 +335,7 @@ def verify_database() -> tuple[bool, str]:
                 return False, "schema_invalid"
             check_values_sql = check_expressions[0]
             if not re.fullmatch(
-                r"\\s*'(?:''|[^'])*'(?:\\s*,\\s*'(?:''|[^'])*')*\\s*",
+                r"\s*'(?:''|[^'])*'(?:\s*,\s*'(?:''|[^'])*')*\s*",
                 check_values_sql,
             ):
                 return False, "schema_invalid"
@@ -414,7 +414,7 @@ def verify_database() -> tuple[bool, str]:
                     indexed == ["source", "source_record_id"]
                     and index["partial"]
                     and re.search(
-                        r"\\bwhere\\s+source_record_id\\s+is\\s+not\\s+null\\s*$",
+                        r"\bwhere\s+source_record_id\s+is\s+not\s+null\s*$",
                         index_sql,
                         flags=re.IGNORECASE,
                     )
