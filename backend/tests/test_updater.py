@@ -92,18 +92,20 @@ class UpdaterParserTests(unittest.TestCase):
         """
         items = updater._parse_cpu_list_html(html)
 
-        with tempfile.TemporaryDirectory() as directory:
-            with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
-                with patch.object(updater, "fetch_cpu_list", return_value=items):
-                    with patch.object(updater, "BATCH_SIZE", 1):
-                        result = updater.run_update(
-                            fast=True,
-                            request_delay_seconds=0,
-                        )
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")),
+            patch.object(updater, "fetch_cpu_list", return_value=items),
+            patch.object(updater, "BATCH_SIZE", 1),
+        ):
+            result = updater.run_update(
+                fast=True,
+                request_delay_seconds=0,
+            )
 
-                self.assertEqual(result.status, "completed")
-                self.assertEqual(result.processed, 2)
-                self.assertEqual(database.count_cpus(), 2)
+            self.assertEqual(result.status, "completed")
+            self.assertEqual(result.processed, 2)
+            self.assertEqual(database.count_cpus(), 2)
 
                 first = database.resolve_source_alias_by_record_id(
                     "passmark", "6988"
@@ -142,9 +144,12 @@ class UpdaterParserTests(unittest.TestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         response = SimpleNamespace(text=PASSMARK_HTML)
-        with patch.object(updater, "_get", return_value=response):
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                rows = updater.fetch_cpu_list()
+        with (
+            patch.object(updater, "_get", return_value=response),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rows = updater.fetch_cpu_list()
         self.assertEqual(len(rows), 3)
         self.assertEqual(stdout.getvalue(), "")
         self.assertIn("[PassMark] CPU一覧取得中", stderr.getvalue())
@@ -185,9 +190,11 @@ class UpdaterParserTests(unittest.TestCase):
         response = requests.Response()
         response.status_code = 503
         error = requests.HTTPError("unavailable", response=response)
-        with patch.object(updater, "_get", side_effect=error):
-            with self.assertRaises(requests.HTTPError):
-                updater.fetch_nanoreview("cpu")
+        with (
+            patch.object(updater, "_get", side_effect=error),
+            self.assertRaises(requests.HTTPError),
+        ):
+            updater.fetch_nanoreview("cpu")
 
     def test_cpu_slug(self):
         self.assertEqual(
@@ -253,28 +260,32 @@ class UpdaterParserTests(unittest.TestCase):
         self.assertEqual(items[0]["source_record_id"], "4162")
 
         for fast in (True, False):
-            with self.subTest(mode="fast" if fast else "full"):
-                with tempfile.TemporaryDirectory() as directory:
-                    with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
-                        database.init_db()
-                        database.upsert_cpu({
-                            "name": "Canonical CPU Name",
-                            "passmark_score": 100,
-                        })
-                        canonical = database.get_cpu_by_name("Canonical CPU Name")
-                        database.add_source_alias(
-                            int(canonical["id"]),
-                            "passmark",
-                            "Historical PassMark Name",
-                            source_record_id="4162",
-                        )
-                        with patch.object(updater, "fetch_cpu_list", return_value=items):
-                            with patch.object(updater, "fetch_nanoreview", return_value={}):
-                                with patch.object(updater, "BATCH_SIZE", 1):
-                                    result = updater.run_update(
-                                        fast=fast,
-                                        request_delay_seconds=0,
-                                    )
+            with (
+                self.subTest(mode="fast" if fast else "full"),
+                tempfile.TemporaryDirectory() as directory,
+                patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")),
+            ):
+                database.init_db()
+                database.upsert_cpu({
+                    "name": "Canonical CPU Name",
+                    "passmark_score": 100,
+                })
+                canonical = database.get_cpu_by_name("Canonical CPU Name")
+                database.add_source_alias(
+                    int(canonical["id"]),
+                    "passmark",
+                    "Historical PassMark Name",
+                    source_record_id="4162",
+                )
+                with (
+                    patch.object(updater, "fetch_cpu_list", return_value=items),
+                    patch.object(updater, "fetch_nanoreview", return_value={}),
+                    patch.object(updater, "BATCH_SIZE", 1),
+                ):
+                    result = updater.run_update(
+                        fast=fast,
+                        request_delay_seconds=0,
+                    )
 
                         self.assertEqual(result.status, "completed")
                         updated = database.get_cpu_by_name("Canonical CPU Name")
@@ -298,30 +309,34 @@ class UpdaterParserTests(unittest.TestCase):
 
 
     def test_update_rejects_name_alias_conflicting_with_different_record_id(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
-                database.init_db()
-                database.upsert_cpu({
-                    "name": "Same CPU Name",
-                    "passmark_score": 100,
-                })
-                canonical = database.get_cpu_by_name("Same CPU Name")
-                database.add_source_alias(
-                    int(canonical["id"]),
-                    "passmark",
-                    "Same CPU Name",
-                    source_record_id="111",
-                )
-                items = [{
-                    "name": "Same CPU Name",
-                    "passmark_score": 999,
-                    "detail_url": "https://www.cpubenchmark.net/cpu.php?id=222",
-                    "source_record_id": "222",
-                }]
-                with patch.object(updater, "fetch_cpu_list", return_value=items):
-                    with patch.object(updater, "BATCH_SIZE", 1):
-                        with self.assertRaisesRegex(ValueError, "different record ID"):
-                            updater.run_update(fast=True)
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")),
+        ):
+            database.init_db()
+            database.upsert_cpu({
+                "name": "Same CPU Name",
+                "passmark_score": 100,
+            })
+            canonical = database.get_cpu_by_name("Same CPU Name")
+            database.add_source_alias(
+                int(canonical["id"]),
+                "passmark",
+                "Same CPU Name",
+                source_record_id="111",
+            )
+            items = [{
+                "name": "Same CPU Name",
+                "passmark_score": 999,
+                "detail_url": "https://www.cpubenchmark.net/cpu.php?id=222",
+                "source_record_id": "222",
+            }]
+            with (
+                patch.object(updater, "fetch_cpu_list", return_value=items),
+                patch.object(updater, "BATCH_SIZE", 1),
+                self.assertRaisesRegex(ValueError, "different record ID"),
+            ):
+                updater.run_update(fast=True)
 
                 unchanged = database.get_cpu_by_name("Same CPU Name")
                 self.assertEqual(unchanged["passmark_score"], 100)
@@ -330,21 +345,27 @@ class UpdaterParserTests(unittest.TestCase):
                 )
 
     def test_passmark_network_error_propagates(self):
-        with patch.object(updater, "_get", side_effect=requests.ConnectionError("offline")):
-            with self.assertRaises(requests.ConnectionError):
-                updater.fetch_cpu_list()
+        with (
+            patch.object(updater, "_get", side_effect=requests.ConnectionError("offline")),
+            self.assertRaises(requests.ConnectionError),
+        ):
+            updater.fetch_cpu_list()
 
     def test_http_client_wraps_network_errors_but_preserves_status_errors(self):
-        with patch.object(updater.SESSION, "get", side_effect=requests.ConnectionError("offline")):
-            with self.assertRaises(updater.DataSourceError):
-                updater._get("https://example.invalid")
+        with (
+            patch.object(updater.SESSION, "get", side_effect=requests.ConnectionError("offline")),
+            self.assertRaises(updater.DataSourceError),
+        ):
+            updater._get("https://example.invalid")
 
         response = requests.Response()
         response.status_code = 404
         response.url = "https://example.invalid/not-found"
-        with patch.object(updater.SESSION, "get", return_value=response):
-            with self.assertRaises(requests.HTTPError):
-                updater._get(response.url)
+        with (
+            patch.object(updater.SESSION, "get", return_value=response),
+            self.assertRaises(requests.HTTPError),
+        ):
+            updater._get(response.url)
 
     def test_cancelled_before_update_does_not_initialize_database(self):
         token = updater.CancellationToken()
@@ -407,19 +428,21 @@ class UpdaterParserTests(unittest.TestCase):
             {"name": "Intel Core i5-2", "passmark_score": 200, "detail_url": "passmark-2"},
         ]
         meta = {"update_in_progress": "false"}
-        with patch.object(updater, "init_db"), \
-             patch.object(updater, "resolve_source_alias", return_value=None), \
-             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
-             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
-             patch.object(updater, "add_source_alias"), \
-             patch.object(updater, "fetch_cpu_list", return_value=items), \
-             patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
-             patch.object(updater, "set_meta") as set_meta, \
-             patch.object(updater, "upsert_many") as upsert_many, \
-             patch.object(updater, "fetch_nanoreview", side_effect=[{"cores": "4"}, requests.ConnectionError("offline")]), \
-             patch.object(updater.time, "sleep"):
-            with self.assertRaises(requests.ConnectionError):
-                updater.run_update()
+        with (
+            patch.object(updater, "init_db"),
+            patch.object(updater, "resolve_source_alias", return_value=None),
+            patch.object(updater, "resolve_source_alias_by_record_id", return_value=None),
+            patch.object(updater, "get_cpu_by_name", return_value={"id": 1}),
+            patch.object(updater, "add_source_alias"),
+            patch.object(updater, "fetch_cpu_list", return_value=items),
+            patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)),
+            patch.object(updater, "set_meta") as set_meta,
+            patch.object(updater, "upsert_many") as upsert_many,
+            patch.object(updater, "fetch_nanoreview", side_effect=[{"cores": "4"}, requests.ConnectionError("offline")]),
+            patch.object(updater.time, "sleep"),
+            self.assertRaises(requests.ConnectionError),
+        ):
+            updater.run_update()
 
         saved = upsert_many.call_args.args[0]
         self.assertEqual([row["name"] for row in saved], ["Intel Core i5-1"])
