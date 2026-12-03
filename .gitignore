@@ -15,3 +15,4 @@ data/cpu.db-shm
 data/cpu.db-wal
 data/*.bak
 data/*.db.pre-v2-*.bak
+data/*.db.pre-v3-*.bak
