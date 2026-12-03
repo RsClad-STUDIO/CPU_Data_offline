@@ -32,7 +32,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="バックアップ検証後に不足項目を反映（確認フレーズ必須）",
+        help="バックアップ検証後にCSVの全対応項目を反映（確認フレーズ必須）",
     )
     args = parser.parse_args(argv)
 
@@ -89,12 +89,12 @@ def main(argv=None) -> int:
         print(f"CSV enrichment failed: {error}", file=sys.stderr)
         return 1
 
-    print("PassMark CSV enrichment completed.")
+    print("PassMark CSV import completed.")
     print(f"Matched existing CPUs: {result.matched_rows}")
     print(f"Unmatched CSV rows skipped: {result.unmatched_rows}")
     print(f"Updated CPUs: {result.updated_rows}")
-    print(f"Matched CPUs with no missing eligible fields: {result.unchanged_rows}")
-    print(f"Applied fields: {dict(result.filled_fields)}")
+    print(f"Matched CPUs with no changes: {result.unchanged_rows}")
+    print(f"Applied fields: {dict(result.applied_fields)}")
     print(f"CPU count (unchanged): {result.cpu_count}")
     print(f"Verified backup: {result.backup_path or '(not needed; no changes)'}")
     return 0
