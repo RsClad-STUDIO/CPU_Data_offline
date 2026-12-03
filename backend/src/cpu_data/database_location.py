@@ -18,15 +18,56 @@ class DatabaseSelectionRequired(RuntimeError):
     """Raised when a non-interactive run needs the user to choose a database."""
 
 
-def _load_saved_path() -> Path | None:
+def _load_saved_settings() -> dict:
     try:
         data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-        value = data.get("database_path")
-        return Path(value).expanduser().resolve() if value else None
+        if not isinstance(data, dict):
+            raise ValueError("settings root must be an object")
+        return data
     except FileNotFoundError:
-        return None
-    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+    except (OSError, ValueError, TypeError):
         raise RuntimeError(f"設定ファイルを読み込めません: {SETTINGS_FILE}")
+
+
+def _load_saved_path() -> Path | None:
+    data = _load_saved_settings()
+    value = data.get("database_path")
+    return Path(value).expanduser().resolve() if value else None
+
+
+def configure_language(language: str | None = None) -> str:
+    """Load the saved UI language, or validate and persist an explicit choice."""
+    from .localization import load_translations
+
+    selected = _load_saved_settings().get("language", "ja") if language is None else language
+    if not isinstance(selected, str) or not selected.strip():
+        raise ValueError("language must be a non-empty locale code")
+    selected = selected.strip()
+    load_translations(selected)
+    if language is not None:
+        existing = _load_saved_settings()
+        existing["language"] = selected
+        _write_settings(existing)
+    return selected
+
+
+def _write_settings(data: dict) -> None:
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix="settings-", suffix=".tmp", dir=SETTINGS_FILE.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.write("\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, SETTINGS_FILE)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
 
 
 def _save_path(path: Path) -> None:
