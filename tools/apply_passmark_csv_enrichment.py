@@ -19,7 +19,6 @@ from cpu_data.application.csv_enrichment import (
 from cpu_data.database_location import configure_database
 from cpu_data.infrastructure import database as database_store
 
-
 CONFIRMATION = "APPLY PASSMARK CSV ENRICHMENT"
 
 
