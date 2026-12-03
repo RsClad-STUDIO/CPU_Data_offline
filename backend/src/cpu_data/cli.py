@@ -80,13 +80,15 @@ def print_cpu_detail_rich(row):
 def print_cpu_detail_plain(row):
     name = row["name"]
     print(f"\n── {name} " + "─" * max(0, 50 - len(name)))
-    for field, label in FIELD_LABELS:
+    for field, label in _field_labels():
         try:
             value = row[field]
         except (KeyError, IndexError):
             value = "unknown" if field == "processor_type" else None
-        if value is None or value == "":
-            value = "―"
+        if field == "processor_type":
+            value = _display_processor_type(value)
+        elif value is None or value == "":
+            value = _t("common.not_available")
         if field == "passmark_score":
             value = _fmt_score(row[field])
         print(f"  {label:<14}: {value}")
@@ -112,7 +114,7 @@ def print_results_rich(rows):
             str(index), row["name"], row["brand"] or _t("common.not_available"),
             _display_processor_type(row["processor_type"] if "processor_type" in row.keys() else "unknown"),
             row["cores"] or _t("common.not_available"), row["threads"] or _t("common.not_available"),
-            row["tdp"] or "―", _fmt_score(row["passmark_score"]),
+            row["tdp"] or _t("common.not_available"), _fmt_score(row["passmark_score"]),
         )
     console.print(table)
 
