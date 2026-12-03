@@ -274,7 +274,7 @@ def apply_csv_import(
                 columns = ("name_key", *_IMPORT_FIELDS, "updated_at")
                 if values.get("processor_type") is None:
                     values["processor_type"] = "unknown"
-                now = datetime.now(timezone.utc).isoformat()
+                now = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - retain Python 3.10 compatibility
                 placeholders = ", ".join("?" for _ in columns)
                 connection.execute(
                     f"INSERT INTO cpus ({', '.join(columns)}) "
@@ -312,7 +312,7 @@ def apply_csv_import(
             assignments = [f"{field} = ?" for field in target]
             params = list(target.values())
             assignments.append("updated_at = ?")
-            params.extend((datetime.now(timezone.utc).isoformat(), existing["id"]))
+            params.extend((datetime.now(timezone.utc).isoformat(), existing["id"]))  # noqa: UP017 - retain Python 3.10 compatibility
             connection.execute(
                 f"UPDATE cpus SET {', '.join(assignments)} WHERE id = ?",
                 params,
