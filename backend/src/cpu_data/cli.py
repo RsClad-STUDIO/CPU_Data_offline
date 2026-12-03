@@ -78,7 +78,7 @@ def print_cpu_detail_rich(row):
         elif value is None or value == "":
             value = _t("common.not_available")
         if field in {"passmark_score", "thread_mark"}:
-            value = _fmt_score(row[field])
+            value = _fmt_score(value)
         lines.append(f"  [bold]{label:<14}[/bold]: {value}")
     console.print(Panel("\n".join(lines), title=f"[cyan bold]{row['name']}[/]", expand=False))
 
@@ -96,7 +96,7 @@ def print_cpu_detail_plain(row):
         elif value is None or value == "":
             value = _t("common.not_available")
         if field in {"passmark_score", "thread_mark"}:
-            value = _fmt_score(row[field])
+            value = _fmt_score(value)
         print(f"  {label:<14}: {value}")
     print()
 
