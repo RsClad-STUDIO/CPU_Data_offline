@@ -1,5 +1,6 @@
 """NanoReview acquisition and CPU specification normalization."""
 import re
+
 import requests
 
 from bs4 import BeautifulSoup
