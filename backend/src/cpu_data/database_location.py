@@ -77,7 +77,7 @@ def _save_path(path: Path) -> None:
         try:
             existing = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
             if not isinstance(existing, dict):
-                raise ValueError("settings root must be an object")
+                raise TypeError("settings root must be an object")
         except (OSError, ValueError, TypeError):
             raise RuntimeError(f"既存の設定ファイルが破損しているため更新できません: {SETTINGS_FILE}")
     existing["database_path"] = str(path.resolve())
