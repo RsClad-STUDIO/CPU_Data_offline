@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_SRC = REPO_ROOT / "backend" / "src"
@@ -44,7 +44,7 @@ def main(argv=None) -> int:
             encoding=args.encoding,
             delimiter=args.delimiter,
         )
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - CLI boundary reports preflight/apply failures
         print(f"CSV enrichment preflight failed: {error}", file=sys.stderr)
         return 1
 
