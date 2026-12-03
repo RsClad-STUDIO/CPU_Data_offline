@@ -90,6 +90,7 @@ class CSVReaderTests(unittest.TestCase):
     def test_does_not_import_database_or_write_records(self):
         # The reader is intentionally a pure parsing boundary.
         import inspect
+
         from cpu_data.infrastructure.importers import csv_reader
 
         source = inspect.getsource(csv_reader)
