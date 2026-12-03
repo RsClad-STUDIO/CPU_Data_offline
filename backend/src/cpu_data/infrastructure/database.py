@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import os
 from pathlib import Path
 import sqlite3
+import re
 import tempfile
 
 from ..config import SETTINGS
@@ -321,15 +322,70 @@ def verify_database() -> tuple[bool, str]:
             ):
                 return False, "schema_invalid"
 
-            type_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='cpus'").fetchone()[0]
-            if not all(value in type_sql for value in ("'cpu'", "'soc'", "'apu'", "'accelerator'", "'unknown'")):
+            type_sql_row = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='cpus'"
+            ).fetchone()
+            type_sql = type_sql_row[0] if type_sql_row else ""
+            check_expressions = re.findall(
+                r"CHECK\\s*\\(\\s*processor_type\\s+IN\\s*\\(([^()]*)\\)\\s*\\)",
+                type_sql,
+                flags=re.IGNORECASE,
+            )
+            if len(check_expressions) != 1:
                 return False, "schema_invalid"
+            check_values_sql = check_expressions[0]
+            if not re.fullmatch(
+                r"\\s*'(?:''|[^'])*'(?:\\s*,\\s*'(?:''|[^'])*')*\\s*",
+                check_values_sql,
+            ):
+                return False, "schema_invalid"
+            check_values = re.findall(r"'((?:''|[^'])*)'", check_values_sql)
+            if len(check_values) != len(PROCESSOR_TYPES) or {
+                value.replace("''", "'").casefold() for value in check_values
+            } != set(PROCESSOR_TYPES):
+                return False, "schema_invalid"
+
             if "cpu_source_aliases" not in tables:
                 return False, "schema_invalid"
-            alias_info = {row["name"]: row for row in conn.execute("PRAGMA table_info(cpu_source_aliases)")}
-            if not {"alias_id", "cpu_id", "source", "source_name", "source_name_key", "source_record_id", "source_url", "first_seen_at", "last_seen_at"}.issubset(alias_info):
+            expected_alias_columns = {
+                "alias_id": ("INTEGER", 0, 1),
+                "cpu_id": ("INTEGER", 1, 0),
+                "source": ("TEXT", 1, 0),
+                "source_name": ("TEXT", 1, 0),
+                "source_name_key": ("TEXT", 1, 0),
+                "source_record_id": ("TEXT", 0, 0),
+                "source_url": ("TEXT", 0, 0),
+                "first_seen_at": ("TEXT", 1, 0),
+                "last_seen_at": ("TEXT", 1, 0),
+            }
+            alias_info = {
+                row["name"]: row
+                for row in conn.execute("PRAGMA table_info(cpu_source_aliases)")
+            }
+            if set(alias_info) != set(expected_alias_columns):
                 return False, "schema_invalid"
-            if not any(row["from"] == "cpu_id" and row["table"] == "cpus" and row["on_delete"].upper() == "CASCADE" for row in conn.execute("PRAGMA foreign_key_list(cpu_source_aliases)")):
+            for column, (expected_type, expected_notnull, expected_pk) in expected_alias_columns.items():
+                info = alias_info[column]
+                if (
+                    str(info["type"]).upper() != expected_type
+                    or info["notnull"] != expected_notnull
+                    or info["pk"] != expected_pk
+                    or info["dflt_value"] is not None
+                ):
+                    return False, "schema_invalid"
+
+            foreign_keys = list(conn.execute("PRAGMA foreign_key_list(cpu_source_aliases)"))
+            if len(foreign_keys) != 1:
+                return False, "schema_invalid"
+            foreign_key = foreign_keys[0]
+            if (
+                foreign_key["table"] != "cpus"
+                or foreign_key["from"] != "cpu_id"
+                or foreign_key["to"] != "id"
+                or foreign_key["on_update"].upper() != "NO ACTION"
+                or foreign_key["on_delete"].upper() != "CASCADE"
+                or foreign_key["match"].upper() != "NONE"
+            ):
                 return False, "schema_invalid"
 
             # integrity_check does not report foreign-key violations. Check
@@ -357,7 +413,11 @@ def verify_database() -> tuple[bool, str]:
                 if (
                     indexed == ["source", "source_record_id"]
                     and index["partial"]
-                    and " where source_record_id is not null" in index_sql
+                    and re.search(
+                        r"\\bwhere\\s+source_record_id\\s+is\\s+not\\s+null\\s*$",
+                        index_sql,
+                        flags=re.IGNORECASE,
+                    )
                 ):
                     alias_record_unique = True
             if not alias_unique or not alias_record_unique:
