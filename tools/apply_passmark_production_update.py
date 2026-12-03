@@ -23,7 +23,6 @@ if str(BACKEND_SRC) not in sys.path:
 from cpu_data.domain.identity import normalize_cpu_name
 from cpu_data.infrastructure import database
 
-
 EXPECTED_PRODUCTION_COUNT = 6067
 EXPECTED_STAGING_COUNT = 6080
 EXPECTED_NEW_COUNT = 13
