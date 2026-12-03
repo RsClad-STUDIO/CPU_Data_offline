@@ -26,7 +26,6 @@ from ..infrastructure.database import (
 from ..infrastructure.sources import nanoreview, passmark
 from ..infrastructure.sources.errors import DataSourceError, DataSourceParseError  # noqa: F401 - compatibility exports used by callers/tests
 
-
 HEADERS = http.HEADERS  # compatibility export used by callers/tests
 SESSION = http.SESSION  # compatibility export used by callers/tests
 _get = http.get
