@@ -1,5 +1,6 @@
 """JSON-backed, extensible UI localization with Japanese fallback."""
 from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
