@@ -108,6 +108,19 @@ class DatabaseLocationTests(unittest.TestCase):
         self.assertTrue(self.old_db.exists())
         self.assertFalse(self.new_db.exists())
 
+    def test_language_setting_is_persisted_without_losing_database_path(self):
+        self.settings_file.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_file.write_text(
+            json.dumps({"database_path": str(self.new_db)}), encoding="utf-8"
+        )
+        self.assertEqual(location.configure_language("en"), "en")
+        saved = json.loads(self.settings_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["language"], "en")
+        self.assertEqual(saved["database_path"], str(self.new_db))
+
+    def test_saved_language_defaults_to_japanese(self):
+        self.assertEqual(location.configure_language(), "ja")
+
     def test_explicit_directory_is_persisted(self):
         custom = self.root / "custom"
         selected = location.resolve_database_path(str(custom), interactive=False)
