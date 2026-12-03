@@ -11,17 +11,21 @@ import threading
 from pathlib import Path
 
 from .application import queries
-from .application.csv_import import preview_csv_import
-from .database_location import configure_database, configure_language, DatabaseSelectionRequired
-from .infrastructure import database as database_store
 from .application import update as update_service
+from .application.csv_import import preview_csv_import
+from .database_location import (
+    DatabaseSelectionRequired,
+    configure_database,
+    configure_language,
+)
+from .infrastructure import database as database_store
 from .localization import LocalizationError, load_translations
 
 try:
-    from rich.console import Console
-    from rich.table import Table
-    from rich.panel import Panel
     from rich import box
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
     RICH = True
     console = Console()
 except ImportError:
@@ -112,7 +116,7 @@ def print_results_rich(rows):
     for index, row in enumerate(rows, 1):
         table.add_row(
             str(index), row["name"], row["brand"] or _t("common.not_available"),
-            _display_processor_type(row["processor_type"] if "processor_type" in row.keys() else "unknown"),
+            _display_processor_type(row["processor_type"] if "processor_type" in row else "unknown"),
             row["cores"] or _t("common.not_available"), row["threads"] or _t("common.not_available"),
             row["tdp"] or _t("common.not_available"), _fmt_score(row["passmark_score"]),
         )
@@ -125,7 +129,7 @@ def print_results_plain(rows):
     for index, row in enumerate(rows, 1):
         print(
             f"{index:<4} {row['name']:<40} {(row['brand'] or _t('common.not_available')):<8} "
-            f"{_display_processor_type(row['processor_type'] if 'processor_type' in row.keys() else 'unknown'):<12} "
+            f"{_display_processor_type(row['processor_type'] if 'processor_type' in row else 'unknown'):<12} "
             f"{(row['cores'] or _t('common.not_available')):<6} {_fmt_score(row['passmark_score']):>10}"
         )
     print()
@@ -217,7 +221,7 @@ def _run_update_in_adapter(fast=False):
                 event_handler=events.put,
                 cancellation_token=token,
             )
-        except BaseException as error:
+        except BaseException as error:  # noqa: BLE001 - propagate worker-thread failures to the adapter
             outcomes.put(("error", error))
         else:
             outcomes.put(("result", result))
@@ -502,7 +506,7 @@ def _run_db_command(action, destination, output_format):
             return 2
         try:
             path = queries.backup_database(destination)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - convert use-case failures to the CLI exit/JSON contract
             if output_format == "json":
                 return _json_output("db backup", False, error={
                     "code": type(error).__name__, "message": str(error)
@@ -567,7 +571,7 @@ def search_loop(initial_query: str | None = None):
                 if code == 130:
                     print_info("更新を中断しました。保存済みデータは保持されています。")
                 last_results = None
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - interactive command boundary
                 print_error(f"更新失敗: {error}")
             continue
         if query == ":b":
@@ -673,7 +677,7 @@ def main(argv=None):
     except DatabaseSelectionRequired as error:
         print_error(str(error))
         return 2
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - present configuration failures without a traceback
         print_error(f"DB保存先の決定に失敗しました: {error}")
         return 1
 
@@ -704,7 +708,7 @@ def main(argv=None):
             result, code = _run_update_in_adapter(
                 fast=args.fast or args.mode == "fast"
             )
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - preserve stable CLI error and exit-code behavior
             if args.format == "json":
                 return _json_output("update", False, error={
                     "code": type(error).__name__, "message": str(error)
