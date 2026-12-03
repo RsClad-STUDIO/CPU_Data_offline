@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-
 LOCALE_DIR = Path(__file__).resolve().parent.parent / "locales"
 _LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
