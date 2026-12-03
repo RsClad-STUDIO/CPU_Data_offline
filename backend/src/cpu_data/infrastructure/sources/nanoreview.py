@@ -1,10 +1,12 @@
 """NanoReview acquisition and CPU specification normalization."""
 import re
 import requests
+
 from bs4 import BeautifulSoup
+
+from ...domain.vendors import classify_vendor as _brand
 from ..http import get as _default_get
 from .errors import DataSourceParseError
-from ...domain.vendors import classify_vendor as _brand
 
 NANOREVIEW = "https://nanoreview.net/en/cpu"
 NANOREVIEW_SOC = "https://nanoreview.net/en/soc"
@@ -112,28 +114,28 @@ def _parse_specs(name: str, specs: dict, passmark_url: str, score) -> dict:
     # スレッド数（説明文から）
     threads = specs.get("total threads") or specs.get("threads")
     if not threads:
-        m = re.search(r'(\d+)\s+threads?', desc, re.I)
+        m = re.search(r'(\d+)\s+threads?', desc, re.IGNORECASE)
         if m:
             threads = m.group(1)
 
     # ソケット（説明文から）
     socket = specs.get("socket")
     if not socket:
-        m = re.search(r'socket\s+([\w\-]+)', desc, re.I)
+        m = re.search(r'socket\s+([\w\-]+)', desc, re.IGNORECASE)
         if m:
             socket = m.group(1)
 
     # ベースクロック（説明文から）
     base_clock = specs.get("base frequency (p)") or specs.get("base frequency") or specs.get("base clock")
     if not base_clock:
-        m = re.search(r'base clock.*?is\s+([\d.]+\s*(?:GHz|MHz))', desc, re.I)
+        m = re.search(r'base clock.*?is\s+([\d.]+\s*(?:GHz|MHz))', desc, re.IGNORECASE)
         if m:
             base_clock = m.group(1)
 
     # ブーストクロック（説明文から）
     boost_clock = specs.get("turbo boost frequency (p)") or specs.get("turbo boost frequency") or specs.get("boost frequency")
     if not boost_clock:
-        m = re.search(r'up to\s+([\d.]+\s*(?:GHz|MHz))', desc, re.I)
+        m = re.search(r'up to\s+([\d.]+\s*(?:GHz|MHz))', desc, re.IGNORECASE)
         if m:
             boost_clock = m.group(1)
 
@@ -151,7 +153,7 @@ def _parse_specs(name: str, specs: dict, passmark_url: str, score) -> dict:
     # 内蔵GPU（説明文から）
     igpu = specs.get("integrated graphics") or specs.get("integrated gpu")
     if not igpu:
-        m = re.search(r'integrated graphics\s+(.+?)(?:\.|$)', desc, re.I)
+        m = re.search(r'integrated graphics\s+(.+?)(?:\.|$)', desc, re.IGNORECASE)
         if m:
             igpu = m.group(1).strip()
 
