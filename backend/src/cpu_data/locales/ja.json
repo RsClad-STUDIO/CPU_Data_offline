@@ -13,7 +13,15 @@
     "process": "製造プロセス",
     "memory_support": "メモリ対応",
     "igpu": "内蔵GPU",
-    "passmark_score": "PassMarkスコア"
+    "passmark_score": "CPU Mark",
+    "thread_mark": "Thread Mark",
+    "number_of_sockets": "ソケット数区分",
+    "price": "価格",
+    "cpu_value": "CPU Value",
+    "thread_value": "Thread Value",
+    "power_perf": "電力性能",
+    "test_date": "測定日",
+    "category": "カテゴリ"
   },
   "processor_types": {
     "cpu": "CPU",
