@@ -119,3 +119,21 @@ Revisit this decision only when there is a concrete requirement for users to app
 ---
 
 確認日：2026-12-01。
+
+
+## 9. Developer-side disposable CSV + PassMark staging utility (2026-12-03)
+
+A separate repository tool, `tools/csv_passmark_batch.py`, may be used for a controlled local batch check. It does not change the production-Apply decision above.
+
+- It reads the CSV through the existing bounded, strict CSV parser.
+- It fetches the public PassMark `/cpu-list/all` page once and matches only exact normalized CPU names.
+- A single exact match replaces the CSV `CPU Mark` with the fetched PassMark score. Missing matches, missing scores, or multiple PassMark matches preserve the CSV score and are reported. Duplicate CSV names and invalid rows are excluded from the staging database.
+- It creates a new database in a `TemporaryDirectory`, redirects the database module to that generated path for the duration of the run, verifies the database, restores the configured database path, and deletes the temporary directory.
+- The utility does not accept a database path, does not read or write the configured production database, does not publish or replace a database, and is not part of the installed `cpu_data` runtime package.
+- It writes a separate JSON report with the source SHA-256 and row-level matching diagnostics. Existing report files are not overwritten.
+
+This is a developer convenience for a disposable local staging run, not a production security boundary. The OS temporary directory is not treated as a private production staging location; protection against a malicious same-user process is not claimed. Do not retain, publish, or promote this temporary database as a production candidate. The runtime CSV preview-only acceptance criteria and all mandatory requirements for any future production Apply remain unchanged.
+
+The new utility's regression tests must run locally on supported platforms. Until the user reports the test result, the implementation is not considered verified.
+
+確認日：2026-12-03。
