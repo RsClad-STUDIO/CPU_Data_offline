@@ -37,7 +37,9 @@ _translator = None
 FIELD_LABELS = (
     "brand", "processor_type", "family", "cores", "threads",
     "base_clock", "boost_clock", "tdp", "socket", "process",
-    "memory_support", "igpu", "passmark_score",
+    "memory_support", "igpu", "passmark_score", "thread_mark",
+    "number_of_sockets", "price", "cpu_value", "thread_value",
+    "power_perf", "test_date", "category",
 )
 
 
@@ -75,7 +77,7 @@ def print_cpu_detail_rich(row):
             value = _display_processor_type(value)
         elif value is None or value == "":
             value = _t("common.not_available")
-        if field == "passmark_score":
+        if field in {"passmark_score", "thread_mark"}:
             value = _fmt_score(row[field])
         lines.append(f"  [bold]{label:<14}[/bold]: {value}")
     console.print(Panel("\n".join(lines), title=f"[cyan bold]{row['name']}[/]", expand=False))
