@@ -1,9 +1,11 @@
 """One-shot CSV -> PassMark score staging workflow.
 
-This developer utility creates a fresh disposable SQLite database under a
-private TemporaryDirectory, imports only validated unique CSV rows, and
-updates PassMark scores only for exact normalized-name matches. It never
-accepts a database path and never targets the configured application database.
+This developer utility creates a fresh disposable SQLite database in a
+TemporaryDirectory, imports only validated unique CSV rows, and updates
+PassMark scores only for exact normalized-name matches. It never accepts a
+database path and never targets the configured application database. The
+temporary database is deleted after verification; this is not a production
+CSV Apply or database-publication mechanism.
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ import sys
 import tempfile
 from typing import Callable, Iterable, Mapping
 
+from cpu_data.domain.cpu import CPURecord
 from cpu_data.domain.identity import normalize_cpu_name
 from cpu_data.infrastructure import database
 from cpu_data.infrastructure.importers.csv_mapper import CSVPreview, preview_csv
@@ -26,7 +29,7 @@ from cpu_data.infrastructure.sources.passmark import CPU_LIST_URL, fetch_cpu_lis
 def match_passmark_scores(
     preview: CSVPreview,
     passmark_rows: Iterable[Mapping[str, object]],
-) -> tuple[list[object], dict[str, object]]:
+) -> tuple[list[CPURecord], dict[str, object]]:
     """Enrich valid unique CSV records using exact normalized PassMark names."""
     by_name: dict[str, list[Mapping[str, object]]] = defaultdict(list)
     source_rows = list(passmark_rows)
@@ -35,7 +38,7 @@ def match_passmark_scores(
         if isinstance(name, str) and name.strip():
             by_name[normalize_cpu_name(name)].append(item)
 
-    records = []
+    records: list[CPURecord] = []
     matched = []
     unmatched = []
     passmark_ambiguous = []
@@ -105,6 +108,7 @@ def run_batch(
     fetch_rows: Callable[[], list] = fetch_cpu_list,
     encoding: str | None = None,
     delimiter: str = ",",
+    temp_parent: str | Path | None = None,
 ) -> dict[str, object]:
     """Run the complete import/enrichment against a self-created temporary DB."""
     preview = preview_csv(
@@ -118,8 +122,10 @@ def run_batch(
     passmark_rows = fetch_rows()
     records, matching = match_passmark_scores(preview, passmark_rows)
 
-    imported = len(records)
-    with tempfile.TemporaryDirectory(prefix="cpu-data-csv-passmark-") as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="cpu-data-csv-passmark-",
+        dir=temp_parent,
+    ) as directory:
         staging_db = Path(directory) / "staging.sqlite3"
         # The only writable database path in this workflow is generated here.
         # Restore the configured application path even if initialization,
@@ -139,12 +145,12 @@ def run_batch(
     counts = preview.counts
     return {
         "status": "completed",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "completed_at": datetime.now(timezone.utc).isoformat(),
         "source": {
             "name": Path(csv_source).name if isinstance(csv_source, (str, Path)) else None,
             "sha256": preview.sha256,
             "encoding": preview.encoding,
-            "delimiter": "\\t" if preview.delimiter == "\t" else preview.delimiter,
+            "delimiter": "\\\\t" if preview.delimiter == "\\t" else preview.delimiter,
         },
         "passmark": {
             "url": CPU_LIST_URL,
@@ -160,7 +166,7 @@ def run_batch(
             "new_valid_rows": counts["new"],
             "ambiguous_rows": counts["ambiguous"],
             "error_rows": counts["error"],
-            "imported_rows": imported,
+            "imported_rows": len(records),
         },
         "temporary_database": {
             "verified": True,
@@ -175,9 +181,9 @@ def _write_report(path: str | Path, report: dict[str, object]) -> Path:
     destination = Path(path).expanduser()
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Refuse overwrite so a previous audit report is never silently lost.
-    with destination.open("x", encoding="utf-8", newline="\n") as stream:
+    with destination.open("x", encoding="utf-8", newline="\\n") as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
+        stream.write("\\n")
     return destination
 
 
@@ -187,11 +193,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("csv", help="CSV file path (production cpu.db is never used)")
     parser.add_argument("--encoding", help="Force CSV encoding, e.g. cp932")
-    parser.add_argument("--delimiter", choices=[",", "\\t", ";"], default=",")
+    parser.add_argument("--delimiter", choices=[",", "\\\\t", ";"], default=",")
     parser.add_argument("--report", required=True, help="New JSON report path; existing files are not overwritten")
     args = parser.parse_args(argv)
 
-    delimiter = "\t" if args.delimiter == "\\t" else args.delimiter
+    delimiter = "\\t" if args.delimiter == "\\\\t" else args.delimiter
     try:
         report = run_batch(args.csv, encoding=args.encoding, delimiter=delimiter)
         report_path = _write_report(args.report, report)
