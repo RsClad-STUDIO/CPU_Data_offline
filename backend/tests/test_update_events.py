@@ -89,18 +89,20 @@ class UpdateEventTests(unittest.TestCase):
     def test_failure_emits_failed_event_and_propagates(self):
         events = []
         items = [cpu("CPU A")]
-        with patch.object(update, "init_db"), \
-             patch.object(update, "resolve_source_alias", return_value=None), \
-             patch.object(update, "resolve_source_alias_by_record_id", return_value=None), \
-             patch.object(update, "get_cpu_by_name", return_value={"id": 1}), \
-             patch.object(update, "add_source_alias"), \
-             patch.object(update, "fetch_cpu_list", return_value=items), \
-             patch.object(update, "get_meta", side_effect=lambda key: "false" if key == "update_in_progress" else None), \
-             patch.object(update, "set_meta"), \
-             patch.object(update, "upsert_many"), \
-             patch.object(update, "fetch_nanoreview", side_effect=RuntimeError("network unavailable")):
-            with self.assertRaisesRegex(RuntimeError, "network unavailable"):
-                update.run_update(event_handler=events.append, request_delay_seconds=0)
+        with (
+            patch.object(update, "init_db"),
+            patch.object(update, "resolve_source_alias", return_value=None),
+            patch.object(update, "resolve_source_alias_by_record_id", return_value=None),
+            patch.object(update, "get_cpu_by_name", return_value={"id": 1}),
+            patch.object(update, "add_source_alias"),
+            patch.object(update, "fetch_cpu_list", return_value=items),
+            patch.object(update, "get_meta", side_effect=lambda key: "false" if key == "update_in_progress" else None),
+            patch.object(update, "set_meta"),
+            patch.object(update, "upsert_many"),
+            patch.object(update, "fetch_nanoreview", side_effect=RuntimeError("network unavailable")),
+            self.assertRaisesRegex(RuntimeError, "network unavailable"),
+        ):
+            update.run_update(event_handler=events.append, request_delay_seconds=0)
 
         self.assertIsInstance(events[-1], update.UpdateFailed)
         self.assertEqual(events[-1].processed, 0)
