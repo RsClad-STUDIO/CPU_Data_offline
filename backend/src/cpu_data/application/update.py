@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..config import SETTINGS
 from ..domain.cpu import CPURecord
+from ..infrastructure import http
 from ..infrastructure.database import (
     add_source_alias,
     count_cpus,
@@ -22,11 +23,13 @@ from ..infrastructure.database import (
     set_meta,
     upsert_many,
 )
-from ..infrastructure.http import HEADERS, SESSION  # noqa: F401 - compatibility exports used by callers/tests
-from ..infrastructure.http import get as _get
 from ..infrastructure.sources import nanoreview, passmark
 from ..infrastructure.sources.errors import DataSourceError, DataSourceParseError  # noqa: F401 - compatibility exports used by callers/tests
 
+
+HEADERS = http.HEADERS  # compatibility export used by callers/tests
+SESSION = http.SESSION  # compatibility export used by callers/tests
+_get = http.get
 
 BATCH_SIZE = SETTINGS.update_batch_size
 REQUEST_DELAY_SECONDS = SETTINGS.nanoreview_delay
