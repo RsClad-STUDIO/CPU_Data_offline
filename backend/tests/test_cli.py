@@ -387,9 +387,12 @@ class CLITests(unittest.TestCase):
             ["cpu_lookup.py", "update", "unexpected", "--mode", "fast"],
             ["cpu_lookup.py", "update", "--mode", "full", "unexpected", "another"],
         ):
-            with self.subTest(args=args), patch.object(sys, "argv", args):
-                with self.assertRaises(SystemExit) as raised:
-                    cli.main()
+            with (
+                self.subTest(args=args),
+                patch.object(sys, "argv", args),
+                self.assertRaises(SystemExit) as raised,
+            ):
+                cli.main()
             self.assertEqual(raised.exception.code, 2)
 
 
