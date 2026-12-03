@@ -1,0 +1,33 @@
+{
+  "cpu": {
+    "name": "CPU名",
+    "brand": "メーカー",
+    "processor_type": "製品種別",
+    "family": "ファミリー",
+    "cores": "コア数",
+    "threads": "スレッド数",
+    "base_clock": "ベースクロック",
+    "boost_clock": "ブーストクロック",
+    "tdp": "TDP",
+    "socket": "ソケット",
+    "process": "製造プロセス",
+    "memory_support": "メモリ対応",
+    "igpu": "内蔵GPU",
+    "passmark_score": "PassMarkスコア"
+  },
+  "processor_types": {
+    "cpu": "CPU",
+    "soc": "SoC",
+    "apu": "APU",
+    "accelerator": "アクセラレーター",
+    "unknown": "未分類"
+  },
+  "common": {
+    "not_available": "―",
+    "not_known": "不明"
+  },
+  "cli": {
+    "header": "オフラインCPU情報検索ツール",
+    "interactive_help": "型番の一部を入力して検索。:q または Ctrl+C で終了。:u で更新"
+  }
+}
