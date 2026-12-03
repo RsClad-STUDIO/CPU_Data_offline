@@ -37,7 +37,7 @@ def main() -> int:
             f"PASS: parsed {len(cpus)} CPU rows; "
             f"matched {target['name']} (score={target['passmark_score']})"
         )
-    except Exception as error:  # noqa: BLE001 - keep the smoke test running and report source failures  # noqa: BLE001 - keep the smoke test running and report source failures
+    except Exception as error:  # noqa: BLE001 - keep the smoke test running and report source failures
         failures.append(f"PassMark: {type(error).__name__}: {error}")
         print(f"FAIL: {failures[-1]}")
 
@@ -62,7 +62,7 @@ def main() -> int:
             f"socket={normalized.get('socket')}, "
             f"iGPU={normalized.get('igpu')}"
         )
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - report this source failure and continue the smoke test
         failures.append(f"NanoReview: {type(error).__name__}: {error}")
         print(f"FAIL: {failures[-1]}")
 
