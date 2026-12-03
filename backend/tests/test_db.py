@@ -320,7 +320,7 @@ class DatabaseTests(unittest.TestCase):
                 conn.execute(
                     "SELECT value FROM meta WHERE key='schema_version'"
                 ).fetchone()[0],
-                "3",
+                str(db.SCHEMA_VERSION),
             )
 
     def test_init_rejects_invalid_schema_version_without_rewriting_it(self):
