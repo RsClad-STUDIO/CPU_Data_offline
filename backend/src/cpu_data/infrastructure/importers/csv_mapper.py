@@ -72,7 +72,7 @@ _FIELD_ALIASES = {
     "threads": ("threads", "thread count", "logical processors", "スレッド数"),
     "base_clock": ("base clock", "base frequency", "base frequency clock", "ベースクロック"),
     "boost_clock": ("boost clock", "max boost", "maximum frequency", "最大ブーストクロック"),
-    "tdp": ("tdp", "thermal design power", "消費電力"),
+    "tdp": ("tdp", "tdp (w)", "thermal design power", "消費電力"),
     "socket": ("socket", "socket type", "ソケット"),
     "process": ("process", "process node", "lithography", "製造プロセス"),
     "memory_support": ("memory support", "memory type", "対応メモリ"),
