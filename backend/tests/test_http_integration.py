@@ -1,8 +1,8 @@
 """Loopback integration tests for the shared HTTP transport."""
+import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 import requests
