@@ -146,7 +146,7 @@ def _validate_import_schema(connection: sqlite3.Connection) -> None:
         "name": "TEXT",
         "name_key": "TEXT",
         **{
-            field: ("INTEGER" if field == "passmark_score" else "TEXT")
+            field: ("INTEGER" if field in {"passmark_score", "thread_mark"} else "TEXT")
             for field in _IMPORT_FIELDS
         },
         "updated_at": "TEXT",
