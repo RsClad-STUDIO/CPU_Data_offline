@@ -26,6 +26,14 @@ class CPURecord:
     source_url: str | None = None
     # None means the source did not specify a product type.
     processor_type: str | None = None
+    number_of_sockets: str | None = None
+    price: str | None = None
+    cpu_value: str | None = None
+    thread_mark: int | None = None
+    thread_value: str | None = None
+    power_perf: str | None = None
+    test_date: str | None = None
+    category: str | None = None
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
@@ -33,6 +41,8 @@ class CPURecord:
         optional_text_fields = (
             "brand", "family", "cores", "threads", "base_clock", "boost_clock",
             "tdp", "socket", "process", "memory_support", "igpu", "source_url",
+            "number_of_sockets", "price", "cpu_value", "thread_value",
+            "power_perf", "test_date", "category",
         )
         for field in optional_text_fields:
             try:
@@ -47,37 +57,41 @@ class CPURecord:
             if normalized_type not in PROCESSOR_TYPES:
                 raise ValueError('Unsupported processor type: ' + normalized_type)
             object.__setattr__(self, 'processor_type', normalized_type)
-        if self.passmark_score is not None:
-            if isinstance(self.passmark_score, bool) or not isinstance(self.passmark_score, int):
-                raise ValueError("PassMark score must be an integer or None")
-            if self.passmark_score < 0:
-                raise ValueError("PassMark score must not be negative")
-            if self.passmark_score > 9_223_372_036_854_775_807:
-                raise ValueError(
-                    "PassMark score exceeds the SQLite INTEGER maximum "
-                    "(9223372036854775807)"
-                )
+        for field, label in (("passmark_score", "CPU Mark"), ("thread_mark", "Thread Mark")):
+            value = getattr(self, field)
+            if value is not None:
+                if isinstance(value, bool) or not isinstance(value, int):
+                    raise ValueError(f"{label} must be an integer or None")
+                if value < 0:
+                    raise ValueError(f"{label} must not be negative")
+                if value > 9_223_372_036_854_775_807:
+                    raise ValueError(f"{label} exceeds the SQLite INTEGER maximum")
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, Any]) -> "CPURecord":
         name = values.get("name")
         if not isinstance(name, str):
             raise TypeError("CPU name must be a string")
-        score = values.get("passmark_score")
-        if score is not None:
-            if isinstance(score, bool):
-                raise ValueError("PassMark score must be an integer or None")
-            try:
-                converted_score = int(score)
-                if not isinstance(score, str) and score != converted_score:
-                    raise ValueError("PassMark score must be an integer or None")
-                score = converted_score
-            except (TypeError, ValueError, OverflowError) as error:
-                raise ValueError("PassMark score must be an integer or None") from error
-
+        scores: dict[str, int | None] = {}
+        for field, label in (("passmark_score", "CPU Mark"), ("thread_mark", "Thread Mark")):
+            score = values.get(field)
+            if score is not None:
+                if isinstance(score, bool):
+                    raise ValueError(f"{label} must be an integer or None")
+                try:
+                    normalized_score = str(score).replace(",", "").strip()
+                    converted = int(normalized_score)
+                    if normalized_score != str(converted):
+                        raise ValueError(f"{label} must be an integer or None")
+                    score = converted
+                except (TypeError, ValueError, OverflowError) as error:
+                    raise ValueError(f"{label} must be an integer or None") from error
+            scores[field] = score
         string_fields = (
             "brand", "family", "cores", "threads", "base_clock", "boost_clock",
             "tdp", "socket", "process", "memory_support", "igpu", "source_url",
+            "number_of_sockets", "price", "cpu_value", "thread_value",
+            "power_perf", "test_date", "category",
         )
         normalized = {
             field: (
@@ -88,8 +102,8 @@ class CPURecord:
         }
         return cls(
             name=name.strip(),
-            passmark_score=score,
             processor_type=values.get("processor_type"),
+            **scores,
             **normalized,
         )
 
