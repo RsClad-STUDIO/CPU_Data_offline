@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from io import StringIO
 from pathlib import Path
 
-
 _NULL_VALUES = {"", "na", "n/a", "null", "none"}
 _SUPPORTED_DELIMITERS = {",", "\t", ";"}
 
