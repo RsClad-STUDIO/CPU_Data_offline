@@ -300,7 +300,7 @@ class DatabaseTests(unittest.TestCase):
             )
         with self.assertRaises(RuntimeError):
             db.init_db()
-        backups = list(self.db_path.parent.glob("cpu.db.pre-v2-*.bak"))
+        backups = list(self.db_path.parent.glob("cpu.db.pre-v4-*.bak"))
         self.assertEqual(backups, [])
 
 
