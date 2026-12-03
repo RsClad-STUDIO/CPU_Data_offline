@@ -69,7 +69,7 @@ def preview_csv_import(
                 {
                     "source_name": alias["source_name"],
                     "canonical_record": {
-                        key: alias[key] for key in alias.keys()
+                        key: alias[key] for key in alias
                         if key != "source_name"
                     },
                 }
