@@ -92,9 +92,11 @@ class CSVImportApplicationTests(unittest.TestCase):
     def test_missing_database_is_not_created(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "missing.db"
-            with patch.object(database, "DB_PATH", missing):
-                with self.assertRaises(FileNotFoundError):
-                    preview_csv_import(b"CPU Name\nIntel Core i7\n")
+            with (
+                patch.object(database, "DB_PATH", missing),
+                self.assertRaises(FileNotFoundError),
+            ):
+                preview_csv_import(b"CPU Name\nIntel Core i7\n")
             self.assertFalse(missing.exists())
 
     def test_existing_database_without_cpu_table_fails_without_migration(self):
@@ -102,9 +104,11 @@ class CSVImportApplicationTests(unittest.TestCase):
             db_path = Path(directory) / "empty.db"
             sqlite3.connect(db_path).close()
             before = db_path.read_bytes()
-            with patch.object(database, "DB_PATH", db_path):
-                with self.assertRaises(sqlite3.OperationalError):
-                    preview_csv_import(b"CPU Name\nIntel Core i7\n")
+            with (
+                patch.object(database, "DB_PATH", db_path),
+                self.assertRaises(sqlite3.OperationalError),
+            ):
+                preview_csv_import(b"CPU Name\nIntel Core i7\n")
             self.assertEqual(db_path.read_bytes(), before)
 
     def _initialize_database(self, path, records=()):
@@ -339,11 +343,13 @@ class CSVImportApplicationTests(unittest.TestCase):
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
             preview = preview_csv(b"CPU Name,Brand\nCPU A,Vendor A\n")
 
-            with patch.object(database, "DB_PATH", configured_db):
-                with self.assertRaisesRegex(
+            with (
+                patch.object(database, "DB_PATH", configured_db),
+                self.assertRaisesRegex(
                     sqlite3.DatabaseError, "incompatible key constraints"
-                ):
-                    apply_csv_import(preview, database_path=target)
+                ),
+            ):
+                apply_csv_import(preview, database_path=target)
 
             with closing(sqlite3.connect(target)) as connection:
                 self.assertEqual(
@@ -369,9 +375,11 @@ class CSVImportApplicationTests(unittest.TestCase):
             preview = preview_csv(b"CPU Name,Brand\nCPU A,Vendor A\n")
             before = hashlib.sha256(db_path.read_bytes()).hexdigest()
 
-            with patch.object(database, "DB_PATH", str(db_path)):
-                with self.assertRaisesRegex(ValueError, "configured application database"):
-                    apply_csv_import(preview, database_path=db_path)
+            with (
+                patch.object(database, "DB_PATH", str(db_path)),
+                self.assertRaisesRegex(ValueError, "configured application database"),
+            ):
+                apply_csv_import(preview, database_path=db_path)
 
             self.assertEqual(
                 hashlib.sha256(db_path.read_bytes()).hexdigest(),
@@ -395,9 +403,11 @@ class CSVImportApplicationTests(unittest.TestCase):
             preview = preview_csv(b"CPU Name,Brand\nCPU A,Changed\n")
             before = hashlib.sha256(application_db.read_bytes()).hexdigest()
 
-            with patch.object(database, "DB_PATH", str(application_db)):
-                with self.assertRaisesRegex(ValueError, "configured application database"):
-                    apply_csv_import(preview, database_path=linked_db)
+            with (
+                patch.object(database, "DB_PATH", str(application_db)),
+                self.assertRaisesRegex(ValueError, "configured application database"),
+            ):
+                apply_csv_import(preview, database_path=linked_db)
 
             self.assertEqual(
                 hashlib.sha256(application_db.read_bytes()).hexdigest(),
@@ -425,13 +435,15 @@ class CSVImportApplicationTests(unittest.TestCase):
             preview = preview_csv(b"CPU Name,Brand\nCPU B,Vendor B\n")
             before = hashlib.sha256(external_db.read_bytes()).hexdigest()
 
-            with patch.object(database, "DB_PATH", configured_db):
-                with patch(
+            with (
+                patch.object(database, "DB_PATH", configured_db),
+                patch(
                     "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
-                ):
-                    with self.assertRaisesRegex(ValueError, "unlinked temporary"):
-                        apply_csv_import(preview, database_path=linked_db)
+                ),
+                self.assertRaisesRegex(ValueError, "unlinked temporary"),
+            ):
+                apply_csv_import(preview, database_path=linked_db)
 
             self.assertEqual(
                 hashlib.sha256(external_db.read_bytes()).hexdigest(),
@@ -459,15 +471,17 @@ class CSVImportApplicationTests(unittest.TestCase):
             preview = preview_csv(b"CPU Name,Brand\nCPU B,Vendor B\n")
             before = hashlib.sha256(external_db.read_bytes()).hexdigest()
 
-            with patch.object(database, "DB_PATH", configured_db):
-                with patch(
+            with (
+                patch.object(database, "DB_PATH", configured_db),
+                patch(
                     "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
-                ):
-                    with self.assertRaisesRegex(
-                        ValueError, "restricted to temporary SQLite databases"
-                    ):
-                        apply_csv_import(preview, database_path=symlink_db)
+                ),
+                self.assertRaisesRegex(
+                    ValueError, "restricted to temporary SQLite databases"
+                ),
+            ):
+                apply_csv_import(preview, database_path=symlink_db)
 
             self.assertEqual(
                 hashlib.sha256(external_db.read_bytes()).hexdigest(),
@@ -491,15 +505,17 @@ class CSVImportApplicationTests(unittest.TestCase):
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
             preview = preview_csv(b"CPU Name\nCPU B\n")
             configured_db = root / "configured.db"
-            with patch.object(database, "DB_PATH", configured_db):
-                with patch(
+            with (
+                patch.object(database, "DB_PATH", configured_db),
+                patch(
                     "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
-                ):
-                    with self.assertRaisesRegex(
-                        ValueError, "symbolic links and reparse points"
-                    ):
-                        apply_csv_import(preview, database_path=symlink_db)
+                ),
+                self.assertRaisesRegex(
+                    ValueError, "symbolic links and reparse points"
+                ),
+            ):
+                apply_csv_import(preview, database_path=symlink_db)
 
     def test_symlinked_parent_inside_temporary_root_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -519,18 +535,20 @@ class CSVImportApplicationTests(unittest.TestCase):
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
             preview = preview_csv(b"CPU Name\nCPU B\n")
             configured_db = root / "configured.db"
-            with patch.object(database, "DB_PATH", configured_db):
-                with patch(
+            with (
+                patch.object(database, "DB_PATH", configured_db),
+                patch(
                     "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
-                ):
-                    with self.assertRaisesRegex(
-                        ValueError, "symbolic links and reparse points"
-                    ):
-                        apply_csv_import(
-                            preview,
-                            database_path=alias_directory / "cpus.db",
-                        )
+                ),
+                self.assertRaisesRegex(
+                    ValueError, "symbolic links and reparse points"
+                ),
+            ):
+                apply_csv_import(
+                    preview,
+                    database_path=alias_directory / "cpus.db",
+                )
 
     def test_database_replaced_during_sqlite_open_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -558,19 +576,19 @@ class CSVImportApplicationTests(unittest.TestCase):
                     replacement_done = True
                 return real_connect(*args, **kwargs)
 
-            with patch.object(database, "DB_PATH", configured_db):
-                with patch(
+            with (
+                patch.object(database, "DB_PATH", configured_db),
+                patch(
                     "support.csv_apply_harness.tempfile.gettempdir",
                     return_value=str(temporary_root),
-                ):
-                    with patch(
-                        "support.csv_apply_harness.sqlite3.connect",
-                        side_effect=replace_before_open,
-                    ):
-                        with self.assertRaisesRegex(
-                            ValueError, "changed while opening"
-                        ):
-                            apply_csv_import(preview, database_path=target_db)
+                ),
+                patch(
+                    "support.csv_apply_harness.sqlite3.connect",
+                    side_effect=replace_before_open,
+                ),
+                self.assertRaisesRegex(ValueError, "changed while opening"),
+            ):
+                apply_csv_import(preview, database_path=target_db)
 
             self.assertTrue(replacement_done)
             with closing(real_connect(target_db)) as connection:
