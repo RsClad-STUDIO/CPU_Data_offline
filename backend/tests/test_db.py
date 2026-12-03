@@ -415,5 +415,35 @@ class DatabaseTests(unittest.TestCase):
         )
 
 
+
+    def test_verify_rejects_orphaned_source_alias_foreign_key(self):
+        db.upsert_cpu({"name": "Foreign Key CPU"})
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            # Simulate a writer that did not enable SQLite foreign_keys.
+            conn.execute(
+                "INSERT INTO cpu_source_aliases("
+                "cpu_id, source, source_name, source_name_key, first_seen_at, last_seen_at"
+                ") VALUES(?, ?, ?, ?, ?, ?)",
+                (999999, "vendor", "Orphan Alias", "orphan alias", "2026-12-03", "2026-12-03"),
+            )
+            conn.commit()
+
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "foreign_key_violation")
+
+    def test_verify_rejects_wrong_source_record_partial_index_predicate(self):
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("DROP INDEX ux_cpu_source_alias_record")
+            conn.execute(
+                "CREATE UNIQUE INDEX ux_cpu_source_alias_record "
+                "ON cpu_source_aliases(source, source_record_id) "
+                "WHERE source_record_id IS NULL"
+            )
+
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
 if __name__ == "__main__":
     unittest.main()
