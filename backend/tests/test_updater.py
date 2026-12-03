@@ -184,9 +184,9 @@ class UpdaterParserTests(unittest.TestCase):
                     "detail_url": "https://www.cpubenchmark.net/cpu.php?id=4162",
                     "source_record_id": "4162",
                 }]
-                with patch.object(updater, "fetch_cpu_list", return_value=items), \\
-                     patch.object(updater, "BATCH_SIZE", 1):
-                    result = updater.run_update(fast=True)
+                with patch.object(updater, "fetch_cpu_list", return_value=items):
+                    with patch.object(updater, "BATCH_SIZE", 1):
+                        result = updater.run_update(fast=True)
 
                 self.assertEqual(result.status, "completed")
                 updated = database.get_cpu_by_name("Canonical CPU Name")
@@ -221,10 +221,10 @@ class UpdaterParserTests(unittest.TestCase):
                     "detail_url": "https://www.cpubenchmark.net/cpu.php?id=222",
                     "source_record_id": "222",
                 }]
-                with patch.object(updater, "fetch_cpu_list", return_value=items), \\
-                     patch.object(updater, "BATCH_SIZE", 1):
-                    with self.assertRaisesRegex(ValueError, "different record ID"):
-                        updater.run_update(fast=True)
+                with patch.object(updater, "fetch_cpu_list", return_value=items):
+                    with patch.object(updater, "BATCH_SIZE", 1):
+                        with self.assertRaisesRegex(ValueError, "different record ID"):
+                            updater.run_update(fast=True)
 
                 unchanged = database.get_cpu_by_name("Same CPU Name")
                 self.assertEqual(unchanged["passmark_score"], 100)
