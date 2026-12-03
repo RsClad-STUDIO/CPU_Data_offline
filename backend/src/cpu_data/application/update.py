@@ -16,8 +16,9 @@ from ..infrastructure.database import (
     get_cpu_by_name, add_source_alias, resolve_source_alias,
     resolve_source_alias_by_record_id,
 )
-from ..infrastructure.http import get as _get
+from ..infrastructure.http import get as _get, HEADERS, SESSION  # noqa: F401 - compatibility exports used by callers/tests
 from ..infrastructure.sources import nanoreview, passmark
+from ..infrastructure.sources.errors import DataSourceError, DataSourceParseError  # noqa: F401 - compatibility exports used by callers/tests
 
 
 BATCH_SIZE = SETTINGS.update_batch_size
