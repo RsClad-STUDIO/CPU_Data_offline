@@ -549,5 +549,15 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(result, "schema_invalid")
 
 
+
+    def test_verify_rejects_case_variant_processor_type_check_values(self):
+        self._replace_cpu_type_check(
+            "CHECK(processor_type IN ('CPU', 'SOC', 'APU', 'ACCELERATOR', 'UNKNOWN'))"
+        )
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+
 if __name__ == "__main__":
     unittest.main()
