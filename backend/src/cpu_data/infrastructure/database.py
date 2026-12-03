@@ -341,7 +341,7 @@ def verify_database() -> tuple[bool, str]:
                 return False, "schema_invalid"
             check_values = re.findall(r"'((?:''|[^'])*)'", check_values_sql)
             if len(check_values) != len(PROCESSOR_TYPES) or {
-                value.replace("''", "'").casefold() for value in check_values
+                value.replace("''", "'") for value in check_values
             } != set(PROCESSOR_TYPES):
                 return False, "schema_invalid"
 
