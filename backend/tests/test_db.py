@@ -209,7 +209,7 @@ class DatabaseTests(unittest.TestCase):
             )
 
         db.init_db()
-        backups = list(self.db_path.parent.glob("cpu.db.pre-v4-*.bak"))
+        backups = list(self.db_path.parent.glob("cpu.db.pre-v5-*.bak"))
         self.assertEqual(len(backups), 1)
         with closing(sqlite3.connect(backups[0])) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM cpus").fetchone()[0], 1)
@@ -245,8 +245,8 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(row["threads"], "16")
         self.assertEqual(row["passmark_score"], 12345)
         self.assertEqual(row["processor_type"], "unknown")
-        self.assertEqual(db.get_meta("schema_version"), "4")
-        self.assertEqual(len(list(self.db_path.parent.glob("cpu.db.pre-v4-*.bak"))), 1)
+        self.assertEqual(db.get_meta("schema_version"), "5")
+        self.assertEqual(len(list(self.db_path.parent.glob("cpu.db.pre-v5-*.bak"))), 1)
 
 
     def test_schema_v2_migration_rolls_back_all_schema_changes_on_failure(self):
@@ -304,7 +304,7 @@ class DatabaseTests(unittest.TestCase):
             )
         with self.assertRaises(RuntimeError):
             db.init_db()
-        backups = list(self.db_path.parent.glob("cpu.db.pre-v4-*.bak"))
+        backups = list(self.db_path.parent.glob("cpu.db.pre-v5-*.bak"))
         self.assertEqual(backups, [])
 
 
