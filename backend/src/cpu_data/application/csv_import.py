@@ -1,13 +1,13 @@
 """Read-only CSV import preview use cases."""
 from __future__ import annotations
 
-from contextlib import closing
-from dataclasses import replace
 import hashlib
 import json
-from pathlib import Path
 import sqlite3
-from typing import Mapping
+from collections.abc import Mapping
+from contextlib import closing
+from dataclasses import replace
+from pathlib import Path
 
 from ..domain.cpu import CPURecord
 from ..domain.identity import normalize_cpu_name
