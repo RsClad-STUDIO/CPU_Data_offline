@@ -445,5 +445,109 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(valid)
         self.assertEqual(result, "schema_invalid")
 
+
+    def _replace_alias_schema(
+        self,
+        *,
+        source_name_key_type="TEXT",
+        source_name_notnull=True,
+        alias_id_primary=True,
+        on_delete="CASCADE",
+    ):
+        alias_id_definition = (
+            "INTEGER PRIMARY KEY AUTOINCREMENT"
+            if alias_id_primary else "INTEGER NOT NULL"
+        )
+        source_name_definition = (
+            "TEXT NOT NULL" if source_name_notnull else "TEXT"
+        )
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("DROP TABLE cpu_source_aliases")
+            conn.execute(f"""
+                CREATE TABLE cpu_source_aliases (
+                    alias_id {alias_id_definition},
+                    cpu_id INTEGER NOT NULL REFERENCES cpus(id) ON DELETE {on_delete},
+                    source TEXT NOT NULL,
+                    source_name {source_name_definition},
+                    source_name_key {source_name_key_type} NOT NULL,
+                    source_record_id TEXT,
+                    source_url TEXT,
+                    first_seen_at TEXT NOT NULL,
+                    last_seen_at TEXT NOT NULL
+                )
+            """)
+
+    def _replace_cpu_type_check(self, check_sql):
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("DROP TABLE cpu_source_aliases")
+            conn.execute("DROP TABLE cpus")
+            conn.execute(f"""
+                CREATE TABLE cpus (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    name_key TEXT,
+                    brand TEXT,
+                    family TEXT,
+                    cores TEXT,
+                    threads TEXT,
+                    base_clock TEXT,
+                    boost_clock TEXT,
+                    tdp TEXT,
+                    socket TEXT,
+                    process TEXT,
+                    memory_support TEXT,
+                    igpu TEXT,
+                    passmark_score INTEGER,
+                    source_url TEXT,
+                    processor_type TEXT NOT NULL DEFAULT 'unknown' {check_sql},
+                    updated_at TEXT DEFAULT (datetime('now'))
+                )
+            """)
+            conn.execute(
+                "CREATE UNIQUE INDEX ux_cpus_name_key ON cpus(name_key)"
+            )
+            db._create_source_aliases(conn)
+
+    def test_verify_rejects_wrong_alias_column_type(self):
+        self._replace_alias_schema(source_name_key_type="INTEGER")
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+    def test_verify_rejects_nullable_required_alias_column(self):
+        self._replace_alias_schema(source_name_notnull=False)
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+    def test_verify_rejects_missing_alias_primary_key(self):
+        self._replace_alias_schema(alias_id_primary=False)
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+    def test_verify_rejects_wrong_alias_foreign_key_action(self):
+        self._replace_alias_schema(on_delete="RESTRICT")
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+    def test_verify_rejects_incomplete_processor_type_check(self):
+        self._replace_cpu_type_check(
+            "CHECK(processor_type IN ('cpu', 'soc'))"
+        )
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+    def test_verify_rejects_permissive_processor_type_check(self):
+        self._replace_cpu_type_check(
+            "CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown') OR 1 = 1)"
+        )
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
+
+
 if __name__ == "__main__":
     unittest.main()
