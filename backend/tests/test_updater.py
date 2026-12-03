@@ -7,10 +7,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import requests
-
 from cpu_data.application import update as updater
 from cpu_data.infrastructure import database
-
 
 PASSMARK_HTML = """
 <html><body>
