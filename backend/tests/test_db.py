@@ -257,9 +257,11 @@ class DatabaseTests(unittest.TestCase):
             conn.execute("INSERT INTO meta(key, value) VALUES('schema_version', '2')")
             conn.execute("INSERT INTO cpus(name) VALUES('Rollback CPU')")
 
-        with patch.object(db, "_migrate_name_key", side_effect=RuntimeError("migration failure")):
-            with self.assertRaisesRegex(RuntimeError, "migration failure"):
-                db.init_db()
+        with (
+            patch.object(db, "_migrate_name_key", side_effect=RuntimeError("migration failure")),
+            self.assertRaisesRegex(RuntimeError, "migration failure"),
+        ):
+            db.init_db()
 
         with closing(sqlite3.connect(self.db_path)) as conn:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(cpus)")}
@@ -278,9 +280,11 @@ class DatabaseTests(unittest.TestCase):
             )
             conn.execute("INSERT INTO cpus(name) VALUES(?)", ("Preserve me",))
 
-        with patch.object(db, "backup_database", side_effect=OSError("disk full")):
-            with self.assertRaises(OSError):
-                db.init_db()
+        with (
+            patch.object(db, "backup_database", side_effect=OSError("disk full")),
+            self.assertRaises(OSError),
+        ):
+            db.init_db()
 
         with closing(sqlite3.connect(self.db_path)) as conn:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(cpus)")}
@@ -426,9 +430,11 @@ class DatabaseTests(unittest.TestCase):
 
     def test_backup_failure_cleans_temporary_file_and_keeps_target_absent(self):
         destination = self.db_path.parent / "failed-backup.db"
-        with patch.object(db, "_backup_to_path", side_effect=OSError("simulated disk error")):
-            with self.assertRaisesRegex(OSError, "simulated disk error"):
-                db.backup_database(destination)
+        with (
+            patch.object(db, "_backup_to_path", side_effect=OSError("simulated disk error")),
+            self.assertRaisesRegex(OSError, "simulated disk error"),
+        ):
+            db.backup_database(destination)
         self.assertFalse(destination.exists())
         self.assertEqual(
             list(self.db_path.parent.glob(".failed-backup.db.*.tmp")),
@@ -442,9 +448,11 @@ class DatabaseTests(unittest.TestCase):
             target.write_text("keep existing file", encoding="utf-8")
             raise FileExistsError(target)
 
-        with patch.object(db.os, "link", side_effect=create_racing_target):
-            with self.assertRaises(FileExistsError):
-                db.backup_database(destination)
+        with (
+            patch.object(db.os, "link", side_effect=create_racing_target),
+            self.assertRaises(FileExistsError),
+        ):
+            db.backup_database(destination)
         self.assertEqual(destination.read_text(encoding="utf-8"), "keep existing file")
         self.assertEqual(
             list(self.db_path.parent.glob(".racing-backup.db.*.tmp")),
