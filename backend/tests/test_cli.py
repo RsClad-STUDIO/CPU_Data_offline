@@ -502,7 +502,7 @@ class CLITests(unittest.TestCase):
         with patch.object(cli, "RICH", False), patch("sys.stdout", output):
             cli.print_cpu_detail(row)
         self.assertIn("製品種別", output.getvalue())
-        self.assertIn("unknown", output.getvalue())
+        self.assertIn("未分類", output.getvalue())
 
 if __name__ == "__main__":
     unittest.main()
