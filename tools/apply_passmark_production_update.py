@@ -323,7 +323,7 @@ def _apply(
     staging_path = staging_path.expanduser().resolve()
     database.DB_PATH = str(production_path)
 
-    timestamp_tag = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    timestamp_tag = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")  # noqa: UP017 - retain Python 3.10 compatibility
     backup_path = production_path.with_name(
         f"{production_path.name}.pre-passmark-v3-{timestamp_tag}.bak"
     )
@@ -381,7 +381,7 @@ def _apply(
         database._create_source_aliases(conn)
         database._migrate_name_key(conn)
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - retain Python 3.10 compatibility
         for record_id, old in production["by_id"].items():
             source = staging["by_id"][record_id]
             cursor = conn.execute(
