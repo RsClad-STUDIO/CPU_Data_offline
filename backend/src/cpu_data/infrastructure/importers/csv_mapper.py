@@ -245,6 +245,10 @@ def preview_csv(
                 }
                 if record_values.get("processor_type") is None:
                     record_values["processor_type"] = canonical.get("processor_type")
+                # Non-PassMark sources may refresh descriptive fields but must
+                # not replace the canonical PassMark CPU Mark.
+                if source_name != "passmark" and canonical.get("passmark_score") is not None:
+                    record_values["passmark_score"] = canonical["passmark_score"]
                 record = CPURecord.from_mapping(record_values)
                 matched_by = 'source_alias'
             imported_keys[normalize_cpu_name(record.name)] += 1
