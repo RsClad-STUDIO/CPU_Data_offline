@@ -4,17 +4,6 @@ from unittest.mock import patch
 from cpu_data.application import update
 
 
-# These tests isolate update orchestration from SQLite persistence. The alias
-# integration tests exercise the real schema separately.
-def _patch_alias_storage(update):
-    return [
-        patch.object(update, "resolve_source_alias", return_value=None),
-        patch.object(update, "resolve_source_alias_by_record_id", return_value=None),
-        patch.object(update, "get_cpu_by_name", return_value={"id": 1}),
-        patch.object(update, "add_source_alias"),
-    ]
-
-
 def cpu(name):
     return {
         "name": name,
