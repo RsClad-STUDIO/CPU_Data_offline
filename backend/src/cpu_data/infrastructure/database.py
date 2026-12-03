@@ -119,7 +119,9 @@ def _timestamp_key(value):
     if not value:
         return 0.0
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if value.endswith("Z"):
+            value = value[:-1]
+        parsed = datetime.fromisoformat(value)
         if parsed.tzinfo is None:
             parsed = datetime(
                 parsed.year,
