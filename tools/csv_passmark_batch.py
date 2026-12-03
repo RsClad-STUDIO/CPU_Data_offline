@@ -145,7 +145,7 @@ def run_batch(
     counts = preview.counts
     return {
         "status": "completed",
-        "completed_at": datetime.now(timezone.utc).isoformat(),
+        "completed_at": datetime.now(timezone.utc).isoformat(),  # noqa: UP017 - retain Python 3.10 compatibility
         "source": {
             "name": Path(csv_source).name if isinstance(csv_source, (str, Path)) else None,
             "sha256": preview.sha256,
