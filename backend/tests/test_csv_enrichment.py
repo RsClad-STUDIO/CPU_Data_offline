@@ -38,37 +38,47 @@ class PassMarkCSVEnrichmentTests(unittest.TestCase):
                 "SELECT * FROM cpus WHERE name = ?", (name,)
             ).fetchone()
 
-    def test_fills_only_missing_fields_and_never_changes_passmark_or_cpu_count(self):
+    def test_imports_all_13_passmark_columns_and_replaces_populated_values(self):
         name = "Intel Core i7-7700 @ 3.60GHz"
-        self._add_cpu(name=name, cores="4", tdp=None, socket="Unknown", score=8635)
+        self._add_cpu(name=name, cores="4", tdp="45", socket="Unknown", score=8635)
         csv_data = (
-            b"CPU Name,Number of Sockets,Cores,CPU Mark,Thread Mark,TDP (W),Socket\n"
-            b'Intel Core i7-7700 @ 3.60GHz,1,8,"9,999",737,65,LGA1151\n'
-            b"Unmatched CPU,1,8,1234,500,95,AM4\n"
+            b"CPU Name,Number of Sockets,Cores,Price,CPU Mark,CPU Value,Thread Mark,Thread Value,TDP (W),Power Perf.,Test Date,Socket,Category\n"
+            b'Intel Core i7-7700 @ 3.60GHz,Single,8,"$100","9,999",12.5,737,0.92,65,150,Nov 2026,LGA1151,Desktop\n'
+            b"Unmatched CPU,Single,8,,1234,,500,,95,,Nov 2026,AM4,Desktop\n"
         )
 
         preview = preview_passmark_csv_enrichment(csv_data)
         self.assertEqual(preview.counts, {
             "new": 1, "update": 1, "ambiguous": 0, "error": 0
         })
-        self.assertEqual(preview.rows[0].record.tdp, "65")
-        self.assertEqual(preview.rows[0].record.passmark_score, 9999)
+        record = preview.rows[0].record
+        self.assertEqual(record.number_of_sockets, "Single")
+        self.assertEqual(record.cores, "8")
+        self.assertEqual(record.price, "$100")
+        self.assertEqual(record.passmark_score, 9999)
+        self.assertEqual(record.cpu_value, "12.5")
+        self.assertEqual(record.thread_mark, 737)
+        self.assertEqual(record.thread_value, "0.92")
+        self.assertEqual(record.tdp, "65")
+        self.assertEqual(record.power_perf, "150")
+        self.assertEqual(record.test_date, "Nov 2026")
+        self.assertEqual(record.socket, "LGA1151")
+        self.assertEqual(record.category, "Desktop")
 
         result = apply_passmark_csv_enrichment(preview)
         row = self._read_cpu(name)
-
         self.assertEqual(result.matched_rows, 1)
         self.assertEqual(result.unmatched_rows, 1)
         self.assertEqual(result.updated_rows, 1)
-        self.assertEqual(result.filled_fields, {
-            "cores": 0, "tdp": 1, "socket": 1
-        })
         self.assertEqual(result.cpu_count, 1)
         self.assertTrue(Path(result.backup_path).is_file())
-        self.assertEqual(row["cores"], "4")
+        self.assertEqual(row["cores"], "8")
         self.assertEqual(row["tdp"], "65")
         self.assertEqual(row["socket"], "LGA1151")
-        self.assertEqual(row["passmark_score"], 8635)
+        self.assertEqual(row["passmark_score"], 9999)
+        self.assertEqual(row["thread_mark"], 737)
+        self.assertEqual(row["price"], "$100")
+        self.assertEqual(row["category"], "Desktop")
 
     def test_passmark_source_alias_matches_canonical_cpu_without_inserting(self):
         canonical = "Intel Core i7-7700 @ 3.60GHz"
@@ -88,7 +98,7 @@ class PassMarkCSVEnrichmentTests(unittest.TestCase):
         with closing(database.get_readonly_connection()) as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM cpus").fetchone()[0], 1)
 
-    def test_existing_nonempty_values_are_never_overwritten(self):
+    def test_nonempty_csv_values_replace_existing_values(self):
         name = "AMD Ryzen 7 7800X3D"
         self._add_cpu(name=name, cores="8", tdp="120", socket="AM5", score=35000)
         preview = preview_passmark_csv_enrichment(
@@ -99,12 +109,12 @@ class PassMarkCSVEnrichmentTests(unittest.TestCase):
         result = apply_passmark_csv_enrichment(preview)
         row = self._read_cpu(name)
 
-        self.assertEqual(result.updated_rows, 0)
-        self.assertEqual(result.unchanged_rows, 1)
-        self.assertIsNone(result.backup_path)
-        self.assertEqual(row["cores"], "8")
-        self.assertEqual(row["tdp"], "120")
-        self.assertEqual(row["socket"], "AM5")
+        self.assertEqual(result.updated_rows, 1)
+        self.assertEqual(result.unchanged_rows, 0)
+        self.assertTrue(Path(result.backup_path).is_file())
+        self.assertEqual(row["cores"], "16")
+        self.assertEqual(row["tdp"], "170")
+        self.assertEqual(row["socket"], "AM4")
 
     def test_unknown_values_are_not_imported(self):
         name = "CPU with unknown data"
