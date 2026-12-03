@@ -17,6 +17,7 @@ from cpu_data.application.csv_enrichment import (
     preview_passmark_csv_enrichment,
 )
 from cpu_data.database_location import configure_database
+from cpu_data.infrastructure import database as database_store
 
 
 CONFIRMATION = "APPLY PASSMARK CSV ENRICHMENT"
@@ -48,7 +49,7 @@ def main(argv=None) -> int:
         return 1
 
     counts = preview.counts
-    print(f"Database: {__import__('cpu_data.infrastructure.database', fromlist=['DB_PATH']).DB_PATH}")
+    print(f"Database: {database_store.DB_PATH}")
     print(f"Profile: {PASSMARK_PROFILE}")
     print(f"CSV SHA-256: {preview.sha256}")
     print(f"Rows: {len(preview.rows)}")

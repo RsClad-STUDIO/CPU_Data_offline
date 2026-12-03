@@ -86,7 +86,8 @@ class PassMarkCSVEnrichmentTests(unittest.TestCase):
 
         result = apply_passmark_csv_enrichment(preview)
         self.assertEqual(result.updated_rows, 1)
-        self.assertEqual(database.get_database_stats()["cpu_count"], 1)
+        with closing(database.get_readonly_connection()) as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM cpus").fetchone()[0], 1)
 
     def test_existing_nonempty_values_are_never_overwritten(self):
         name = "AMD Ryzen 7 7800X3D"
