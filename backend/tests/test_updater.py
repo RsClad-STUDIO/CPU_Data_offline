@@ -107,23 +107,23 @@ class UpdaterParserTests(unittest.TestCase):
             self.assertEqual(result.processed, 2)
             self.assertEqual(database.count_cpus(), 2)
 
-                first = database.resolve_source_alias_by_record_id(
-                    "passmark", "6988"
-                )
-                second = database.resolve_source_alias_by_record_id(
-                    "passmark", "5162"
-                )
-                self.assertIsNotNone(first)
-                self.assertIsNotNone(second)
-                self.assertNotEqual(first["canonical_id"], second["canonical_id"])
-                self.assertEqual(
-                    database.get_cpu_by_name(first["canonical_name"])["passmark_score"],
-                    3416,
-                )
-                self.assertEqual(
-                    database.get_cpu_by_name(second["canonical_name"])["passmark_score"],
-                    1599,
-                )
+            first = database.resolve_source_alias_by_record_id(
+                "passmark", "6988"
+            )
+            second = database.resolve_source_alias_by_record_id(
+                "passmark", "5162"
+            )
+            self.assertIsNotNone(first)
+            self.assertIsNotNone(second)
+            self.assertNotEqual(first["canonical_id"], second["canonical_id"])
+            self.assertEqual(
+                database.get_cpu_by_name(first["canonical_name"])["passmark_score"],
+                3416,
+            )
+            self.assertEqual(
+                database.get_cpu_by_name(second["canonical_name"])["passmark_score"],
+                1599,
+            )
 
     def test_duplicate_passmark_record_ids_are_disabled_for_all_rows(self):
         html = """
@@ -287,25 +287,25 @@ class UpdaterParserTests(unittest.TestCase):
                         request_delay_seconds=0,
                     )
 
-                        self.assertEqual(result.status, "completed")
-                        updated = database.get_cpu_by_name("Canonical CPU Name")
-                        self.assertEqual(updated["passmark_score"], 777)
-                        self.assertIsNone(
-                            database.get_cpu_by_name("Current PassMark Name")
-                        )
-                        by_id = database.resolve_source_alias_by_record_id(
-                            "passmark", "4162"
-                        )
-                        self.assertEqual(
-                            by_id["canonical_name"], "Canonical CPU Name"
-                        )
-                        current_alias = database.resolve_source_alias(
-                            "passmark", "Current PassMark Name"
-                        )
-                        self.assertEqual(
-                            current_alias["canonical_name"], "Canonical CPU Name"
-                        )
-                        self.assertIsNone(current_alias["source_record_id"])
+                self.assertEqual(result.status, "completed")
+                updated = database.get_cpu_by_name("Canonical CPU Name")
+                self.assertEqual(updated["passmark_score"], 777)
+                self.assertIsNone(
+                    database.get_cpu_by_name("Current PassMark Name")
+                )
+                by_id = database.resolve_source_alias_by_record_id(
+                    "passmark", "4162"
+                )
+                self.assertEqual(
+                    by_id["canonical_name"], "Canonical CPU Name"
+                )
+                current_alias = database.resolve_source_alias(
+                    "passmark", "Current PassMark Name"
+                )
+                self.assertEqual(
+                    current_alias["canonical_name"], "Canonical CPU Name"
+                )
+                self.assertIsNone(current_alias["source_record_id"])
 
 
     def test_update_rejects_name_alias_conflicting_with_different_record_id(self):
@@ -338,11 +338,11 @@ class UpdaterParserTests(unittest.TestCase):
             ):
                 updater.run_update(fast=True)
 
-                unchanged = database.get_cpu_by_name("Same CPU Name")
-                self.assertEqual(unchanged["passmark_score"], 100)
-                self.assertIsNone(
-                    database.resolve_source_alias_by_record_id("passmark", "222")
-                )
+            unchanged = database.get_cpu_by_name("Same CPU Name")
+            self.assertEqual(unchanged["passmark_score"], 100)
+            self.assertIsNone(
+                database.resolve_source_alias_by_record_id("passmark", "222")
+            )
 
     def test_passmark_network_error_propagates(self):
         with (
