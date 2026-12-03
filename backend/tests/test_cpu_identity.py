@@ -12,6 +12,5 @@ class CPUIdentityTests(unittest.TestCase):
 
     def test_rejects_empty_names(self):
         for value in ("", "   ", None):
-            with self.subTest(value=value):
-                with self.assertRaises(ValueError):
-                    normalize_cpu_name(value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_cpu_name(value)
