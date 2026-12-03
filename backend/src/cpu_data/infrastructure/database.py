@@ -331,6 +331,13 @@ def verify_database() -> tuple[bool, str]:
                 return False, "schema_invalid"
             if not any(row["from"] == "cpu_id" and row["table"] == "cpus" and row["on_delete"].upper() == "CASCADE" for row in conn.execute("PRAGMA foreign_key_list(cpu_source_aliases)")):
                 return False, "schema_invalid"
+
+            # integrity_check does not report foreign-key violations. Check
+            # existing rows explicitly because databases may have been written
+            # by connections that did not enable PRAGMA foreign_keys.
+            if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                return False, "foreign_key_violation"
+
             alias_unique = False
             alias_record_unique = False
             for index in conn.execute("PRAGMA index_list('cpu_source_aliases')"):
@@ -340,9 +347,18 @@ def verify_database() -> tuple[bool, str]:
                 indexed = [
                     row["name"] for row in conn.execute(f'PRAGMA index_info("{escaped}")')
                 ]
-                if indexed == ["source", "source_name_key"]:
+                index_sql_row = conn.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='index' AND name = ?",
+                    (index["name"],),
+                ).fetchone()
+                index_sql = " ".join((index_sql_row[0] or "").lower().split()) if index_sql_row else ""
+                if indexed == ["source", "source_name_key"] and not index["partial"]:
                     alias_unique = True
-                if indexed == ["source", "source_record_id"] and index["partial"]:
+                if (
+                    indexed == ["source", "source_record_id"]
+                    and index["partial"]
+                    and " where source_record_id is not null" in index_sql
+                ):
                     alias_record_unique = True
             if not alias_unique or not alias_record_unique:
                 return False, "schema_invalid"
