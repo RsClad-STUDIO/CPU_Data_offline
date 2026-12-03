@@ -65,20 +65,23 @@ def preview_csv_import(
             )
         }
         if source_name and "cpu_source_aliases" in tables:
+            alias_cursor = connection.execute(
+                "SELECT a.source_name, c.* FROM cpu_source_aliases a "
+                "JOIN cpus c ON c.id = a.cpu_id WHERE a.source = ? "
+                "ORDER BY a.alias_id",
+                (source_name.strip().casefold(),),
+            )
+            alias_columns = [column[0] for column in alias_cursor.description]
             existing_aliases = [
                 {
-                    "source_name": alias["source_name"],
+                    "source_name": alias[0],
                     "canonical_record": {
-                        key: alias[key] for key in alias
+                        key: alias[index]
+                        for index, key in enumerate(alias_columns)
                         if key != "source_name"
                     },
                 }
-                for alias in connection.execute(
-                    "SELECT a.source_name, c.* FROM cpu_source_aliases a "
-                    "JOIN cpus c ON c.id = a.cpu_id WHERE a.source = ? "
-                    "ORDER BY a.alias_id",
-                    (source_name.strip().casefold(),),
-                ).fetchall()
+                for alias in alias_cursor.fetchall()
             ]
 
     preview = preview_csv(
