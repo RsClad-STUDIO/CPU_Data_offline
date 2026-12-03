@@ -3,7 +3,7 @@
 - Status: Accepted for the current release
 - Decision date: 2026-12-01
 - Scope: CSV import preview and any future database-apply capability
-- Current implementation baseline: `a22d9202849291a7dec1efeb3dcf76d8561aff1b`
+- Current implementation baseline: `8ed07449881e604482a45c806d19c06a8e1168d0`
 
 ## 1. Decision
 
