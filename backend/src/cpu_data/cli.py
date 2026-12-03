@@ -10,8 +10,8 @@ import sys
 import threading
 from pathlib import Path
 
-from .application import queries, update as update_service
 from .application.csv_import import preview_csv_import
+from .application import queries, update as update_service
 from .database_location import (
     DatabaseSelectionRequired,
     configure_database,
