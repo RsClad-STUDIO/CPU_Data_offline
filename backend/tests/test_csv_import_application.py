@@ -323,7 +323,10 @@ class CSVImportApplicationTests(unittest.TestCase):
                         base_clock TEXT, boost_clock TEXT, tdp TEXT, socket TEXT,
                         process TEXT, memory_support TEXT, igpu TEXT,
                         passmark_score INTEGER, source_url TEXT,
-                        processor_type TEXT NOT NULL DEFAULT 'unknown', updated_at TEXT
+                        processor_type TEXT NOT NULL DEFAULT 'unknown',
+                        number_of_sockets TEXT, price TEXT, cpu_value TEXT,
+                        thread_mark INTEGER, thread_value TEXT, power_perf TEXT,
+                        test_date TEXT, category TEXT, updated_at TEXT
                     )
                 """)
                 connection.execute(
