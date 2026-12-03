@@ -8,6 +8,8 @@ from cpu_data.localization import (
     available_languages,
     load_translations,
 )
+
+
 class LocalizationTests(unittest.TestCase):
     def test_japanese_default(self):
         self.assertEqual(load_translations("ja").gettext("processor_types.unknown"), "未分類")
