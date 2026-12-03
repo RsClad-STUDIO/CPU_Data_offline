@@ -420,10 +420,24 @@ def _run_csv_preview(source, output_format, *, encoding=None, delimiter=",",
         return 1
 
     data = _csv_preview_payload(preview)
-    if output_format == "json":
-        return _json_output("csv preview", True, data=data)
-
     counts = preview.counts
+    has_row_errors = counts["ambiguous"] > 0 or counts["error"] > 0
+    if output_format == "json":
+        return _json_output(
+            "csv preview",
+            not has_row_errors,
+            data=data,
+            error=(
+                {
+                    "code": "csv_rows_rejected",
+                    "message": "CSVに曖昧またはエラーのある行が含まれています",
+                }
+                if has_row_errors else None
+            ),
+            exit_code=3 if has_row_errors else 0,
+        )
+
+
     print_info(
         f"CSVプレビュー: 新規={counts['new']} 更新={counts['update']} "
         f"曖昧={counts['ambiguous']} エラー={counts['error']}"
@@ -603,8 +617,12 @@ def main(argv=None):
         parser.error("csvには preview を指定してください")
     if args.query == "csv" and not args.extra:
         parser.error("csv previewにはCSVファイルのパスが必要です")
-    if args.query == "csv" and args.delimiter not in (",", "\\t", ";"):
-        parser.error("--delimiter は , / \\t / ; のいずれかを指定してください")
+    if args.query == "csv":
+        # Accept both a literal tab and the shell-friendly two-character "\\t".
+        if args.delimiter == r"\t":
+            args.delimiter = "\t"
+        if args.delimiter not in (",", "\t", ";"):
+            parser.error("--delimiter は , / \\t / ; のいずれかを指定してください")
     if args.query != "search" and args.processor_type is not None:
         parser.error("--type は search コマンド専用です")
     if args.query != "csv" and any((

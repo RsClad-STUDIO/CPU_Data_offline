@@ -504,9 +504,16 @@ def _read_schema_version():
         if row is None:
             return None
         try:
-            return int(row[0])
-        except (TypeError, ValueError):
-            return None
+            version = int(row[0])
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                "Database schema_version is invalid; refusing automatic migration."
+            ) from error
+        if version < 0:
+            raise RuntimeError(
+                "Database schema_version is negative; refusing automatic migration."
+            )
+        return version
 
 
 def _backup_before_schema_upgrade():
@@ -519,6 +526,12 @@ def _backup_before_schema_upgrade():
             f"Database schema version {version} is newer than supported version {SCHEMA_VERSION}"
         )
     if version == SCHEMA_VERSION:
+        valid, message = verify_database()
+        if not valid:
+            raise RuntimeError(
+                "Existing schema v3 failed validation; refusing automatic "
+                f"modification: {message}. Back up the database before repairing it."
+            )
         return None
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")

@@ -131,6 +131,66 @@ class CLITests(unittest.TestCase):
             column_mapping={"CPU": "name"},
         )
 
+    def test_csv_preview_json_reports_row_errors_with_nonzero_exit(self):
+        output = io.StringIO()
+        preview = SimpleNamespace(
+            headers=("CPU Name",),
+            encoding="utf-8",
+            delimiter=",",
+            sha256="b" * 64,
+            source_name=None,
+            retrieved_at=None,
+            profile=None,
+            unknown_columns=(),
+            counts={"new": 0, "update": 0, "ambiguous": 0, "error": 1},
+            rows=(),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "cpu.db"
+            db_path.touch()
+            with patch.object(
+                sys, "argv",
+                ["cpu_lookup.py", "csv", "preview", "sample.csv", "--format", "json"],
+            ), patch.object(cli, "configure_database"), \
+                 patch.object(cli.database_store, "DB_PATH", db_path), \
+                 patch.object(cli, "preview_csv_import", return_value=preview), \
+                 patch("sys.stdout", output):
+                code = cli.main()
+
+        payload = json.loads(output.getvalue())
+        self.assertEqual(code, 3)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["error"]["code"], "csv_rows_rejected")
+
+    def test_csv_preview_accepts_escaped_tab_delimiter(self):
+        output = io.StringIO()
+        preview = SimpleNamespace(
+            headers=("CPU Name",),
+            encoding="utf-8",
+            delimiter="\t",
+            sha256="c" * 64,
+            source_name=None,
+            retrieved_at=None,
+            profile=None,
+            unknown_columns=(),
+            counts={"new": 1, "update": 0, "ambiguous": 0, "error": 0},
+            rows=(),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "cpu.db"
+            db_path.touch()
+            with patch.object(
+                sys, "argv",
+                ["cpu_lookup.py", "csv", "preview", "sample.csv", "--delimiter", r"\t"],
+            ), patch.object(cli, "configure_database"), \
+                 patch.object(cli.database_store, "DB_PATH", db_path), \
+                 patch.object(cli, "preview_csv_import", return_value=preview) as preview_csv, \
+                 patch("sys.stdout", output):
+                code = cli.main()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(preview_csv.call_args.kwargs["delimiter"], "\t")
+
     def test_csv_preview_does_not_create_missing_database(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "missing" / "cpu.db"

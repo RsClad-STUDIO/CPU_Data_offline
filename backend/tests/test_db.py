@@ -294,6 +294,33 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(backups, [])
 
 
+    def test_init_refuses_to_modify_invalid_current_schema(self):
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("DROP INDEX ux_cpu_source_alias_record")
+
+        with self.assertRaisesRegex(RuntimeError, "failed validation"):
+            db.init_db()
+
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertIsNone(conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='index' "
+                "AND name='ux_cpu_source_alias_record'"
+            ).fetchone())
+            self.assertEqual(
+                conn.execute(
+                    "SELECT value FROM meta WHERE key='schema_version'"
+                ).fetchone()[0],
+                "3",
+            )
+
+    def test_init_rejects_invalid_schema_version_without_rewriting_it(self):
+        db.set_meta("schema_version", "not-a-number")
+
+        with self.assertRaisesRegex(RuntimeError, "schema_version is invalid"):
+            db.init_db()
+
+        self.assertEqual(db.get_meta("schema_version"), "not-a-number")
+
     def test_verify_rejects_missing_required_cpu_column(self):
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             conn.execute("DROP TABLE cpus")
