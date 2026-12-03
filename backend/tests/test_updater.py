@@ -59,6 +59,70 @@ class UpdaterParserTests(unittest.TestCase):
         self.assertIsNone(rows[2]["passmark_score"])
         self.assertIsNone(rows[2]["source_record_id"])
 
+    def test_duplicate_visible_names_are_disambiguated_by_detail_cpu_identifier(self):
+        html = """
+        <html><body><table id="cputable">
+          <tr><th>CPU Name</th><th>CPU Mark</th></tr>
+          <tr><td><a href="/cpu_lookup.php?cpu=KX-U6580%402.5GHz&id=6988">Shared CPU @ 2.5GHz</a></td><td>3416</td></tr>
+          <tr><td><a href="/cpu_lookup.php?cpu=Z3-6540M%402.1GHz&id=5162">Shared CPU @ 2.5GHz</a></td><td>1599</td></tr>
+        </table></body></html>
+        """
+        rows = updater._parse_cpu_list_html(html)
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(
+            [row["source_record_id"] for row in rows],
+            ["6988", "5162"],
+        )
+        self.assertNotEqual(rows[0]["name"], rows[1]["name"])
+        self.assertIn("KX-U6580", rows[0]["name"])
+        self.assertIn("Z3-6540M", rows[1]["name"])
+        self.assertEqual(
+            [row["passmark_score"] for row in rows],
+            [3416, 1599],
+        )
+
+    def test_fast_update_keeps_distinct_passmark_records_with_same_visible_name(self):
+        html = """
+        <html><body><table id="cputable">
+          <tr><th>CPU Name</th><th>CPU Mark</th></tr>
+          <tr><td><a href="/cpu_lookup.php?cpu=KX-U6580%402.5GHz&id=6988">Shared CPU @ 2.5GHz</a></td><td>3416</td></tr>
+          <tr><td><a href="/cpu_lookup.php?cpu=Z3-6540M%402.1GHz&id=5162">Shared CPU @ 2.5GHz</a></td><td>1599</td></tr>
+        </table></body></html>
+        """
+        items = updater._parse_cpu_list_html(html)
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
+                with patch.object(updater, "fetch_cpu_list", return_value=items):
+                    with patch.object(updater, "BATCH_SIZE", 1):
+                        result = updater.run_update(
+                            fast=True,
+                            request_delay_seconds=0,
+                        )
+
+                self.assertEqual(result.status, "completed")
+                self.assertEqual(result.processed, 2)
+                self.assertEqual(database.count_cpus(), 2)
+
+                first = database.resolve_source_alias_by_record_id(
+                    "passmark", "6988"
+                )
+                second = database.resolve_source_alias_by_record_id(
+                    "passmark", "5162"
+                )
+                self.assertIsNotNone(first)
+                self.assertIsNotNone(second)
+                self.assertNotEqual(first["canonical_id"], second["canonical_id"])
+                self.assertEqual(
+                    database.get_cpu_by_name(first["canonical_name"])["passmark_score"],
+                    3416,
+                )
+                self.assertEqual(
+                    database.get_cpu_by_name(second["canonical_name"])["passmark_score"],
+                    1599,
+                )
+
     def test_duplicate_passmark_record_ids_are_disabled_for_all_rows(self):
         html = """
         <html><body><table id="cputable">
