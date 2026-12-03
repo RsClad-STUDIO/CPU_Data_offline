@@ -421,5 +421,28 @@ class CLITests(unittest.TestCase):
         self.assertGreaterEqual(cancellation_wait_calls, 2)
 
 
+
+    def test_plain_cpu_detail_supports_legacy_rows_without_processor_type(self):
+        row = {
+            "name": "Legacy CPU",
+            "brand": "Legacy Vendor",
+            "family": None,
+            "cores": "4",
+            "threads": "8",
+            "base_clock": None,
+            "boost_clock": None,
+            "tdp": None,
+            "socket": None,
+            "process": None,
+            "memory_support": None,
+            "igpu": None,
+            "passmark_score": 1234,
+        }
+        output = io.StringIO()
+        with patch.object(cli, "RICH", False), patch("sys.stdout", output):
+            cli.print_cpu_detail(row)
+        self.assertIn("製品種別", output.getvalue())
+        self.assertIn("unknown", output.getvalue())
+
 if __name__ == "__main__":
     unittest.main()
