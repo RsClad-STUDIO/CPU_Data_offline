@@ -105,7 +105,7 @@ def print_results_plain(rows):
     for index, row in enumerate(rows, 1):
         print(
             f"{index:<4} {row['name']:<40} {(row['brand'] or '―'):<8} "
-            f"{(row['processor_type'] or 'unknown'):<12} {(row['cores'] or '―'):<6} {_fmt_score(row['passmark_score']):>10}"
+            f"{((row['processor_type'] if 'processor_type' in row.keys() else 'unknown') or 'unknown'):<12} {(row['cores'] or '―'):<6} {_fmt_score(row['passmark_score']):>10}"
         )
     print()
 
