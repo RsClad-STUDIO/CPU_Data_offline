@@ -22,7 +22,8 @@ from ..infrastructure.database import (
     set_meta,
     upsert_many,
 )
-from ..infrastructure.http import HEADERS, SESSION, get as _get  # noqa: F401 - compatibility exports used by callers/tests
+from ..infrastructure.http import HEADERS, SESSION  # noqa: F401 - compatibility exports used by callers/tests
+from ..infrastructure.http import get as _get
 from ..infrastructure.sources import nanoreview, passmark
 from ..infrastructure.sources.errors import DataSourceError, DataSourceParseError  # noqa: F401 - compatibility exports used by callers/tests
 
