@@ -6,13 +6,13 @@ disabled in the runtime package.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import os
-from pathlib import Path
 import sqlite3
 import stat
 import tempfile
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 
 from cpu_data.application.csv_import import (
     _IMPORT_FIELDS,
@@ -43,10 +43,7 @@ def _absolute_path_without_links(path: str | Path) -> Path:
     current = Path(absolute.anchor)
     for component in absolute.parts[1:]:
         current = current / component
-        try:
-            info = current.lstat()
-        except FileNotFoundError:
-            raise
+        info = current.lstat()
         attributes = getattr(info, "st_file_attributes", 0)
         is_reparse_point = bool(attributes & 0x400)
         if stat.S_ISLNK(info.st_mode) or is_reparse_point:
