@@ -16,16 +16,20 @@ from ..domain.missing_values import normalize_optional_text
 
 PROJECT_ROOT = os.fspath(SETTINGS.project_root)
 DB_PATH = SETTINGS.db_path
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 CPU_COLUMNS = (
     "name", "brand", "family", "cores", "threads", "base_clock",
     "boost_clock", "tdp", "socket", "process", "memory_support",
-    "igpu", "passmark_score", "source_url", "processor_type", "updated_at",
+    "igpu", "passmark_score", "source_url", "processor_type",
+    "number_of_sockets", "price", "cpu_value", "thread_mark",
+    "thread_value", "power_perf", "test_date", "category", "updated_at",
 )
 INSERT_COLUMNS = (
     "name", "name_key", "brand", "family", "cores", "threads",
     "base_clock", "boost_clock", "tdp", "socket", "process",
-    "memory_support", "igpu", "passmark_score", "source_url", "processor_type", "updated_at",
+    "memory_support", "igpu", "passmark_score", "source_url", "processor_type",
+    "number_of_sockets", "price", "cpu_value", "thread_mark",
+    "thread_value", "power_perf", "test_date", "category", "updated_at",
 )
 
 
@@ -85,6 +89,8 @@ def _create_archive(conn):
             cores TEXT, threads TEXT, base_clock TEXT, boost_clock TEXT,
             tdp TEXT, socket TEXT, process TEXT, memory_support TEXT,
             igpu TEXT, passmark_score INTEGER, source_url TEXT,
+            number_of_sockets TEXT, price TEXT, cpu_value TEXT, thread_mark INTEGER,
+            thread_value TEXT, power_perf TEXT, test_date TEXT, category TEXT,
             processor_type TEXT NOT NULL DEFAULT 'unknown'
                 CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown')),
             updated_at TEXT
@@ -153,10 +159,11 @@ def _merge(rows):
                 and row[column] not in (None, "")
             ):
                 merged[column] = row[column]
-    scored = [r for r in rows if r["passmark_score"] is not None]
-    if scored:
-        newest = max(scored, key=lambda r: (_timestamp_key(r["updated_at"]), -int(r["id"])))
-        merged["passmark_score"] = newest["passmark_score"]
+    for score_field in ("passmark_score", "thread_mark"):
+        scored = [r for r in rows if r[score_field] is not None]
+        if scored:
+            newest = max(scored, key=lambda r: (_timestamp_key(r["updated_at"]), -int(r["id"])))
+            merged[score_field] = newest[score_field]
     known_types = {r["processor_type"] for r in rows if r["processor_type"] != "unknown"}
     merged["processor_type"] = next(iter(known_types)) if len(known_types) == 1 else "unknown"
     dates = [r["updated_at"] for r in rows if r["updated_at"]]
@@ -169,7 +176,24 @@ def _merge(rows):
 _OPTIONAL_CPU_TEXT_COLUMNS = (
     "brand", "family", "cores", "threads", "base_clock", "boost_clock",
     "tdp", "socket", "process", "memory_support", "igpu", "source_url",
+    "number_of_sockets", "price", "cpu_value", "thread_value",
+    "power_perf", "test_date", "category",
 )
+
+
+def _migrate_passmark_csv_columns(conn):
+    """Add all PassMark CSV columns without changing existing values."""
+    declarations = {
+        "number_of_sockets": "TEXT", "price": "TEXT", "cpu_value": "TEXT",
+        "thread_mark": "INTEGER", "thread_value": "TEXT", "power_perf": "TEXT",
+        "test_date": "TEXT", "category": "TEXT",
+    }
+    for table in ("cpus", "cpus_duplicate_archive"):
+        available = _columns(conn, table)
+        for column, sql_type in declarations.items():
+            if column not in available:
+                conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {sql_type}')
+                available.add(column)
 
 
 def _migrate_missing_values(conn):
@@ -232,7 +256,9 @@ def _migrate_name_key(conn):
     archive_columns = (
         "original_id", "archived_at", "name", "name_key", "brand", "family",
         "cores", "threads", "base_clock", "boost_clock", "tdp", "socket",
-        "process", "memory_support", "igpu", "passmark_score", "source_url", "processor_type", "updated_at",
+        "process", "memory_support", "igpu", "passmark_score", "source_url", "processor_type",
+        "number_of_sockets", "price", "cpu_value", "thread_mark", "thread_value",
+        "power_perf", "test_date", "category", "updated_at",
     )
     archive_sql = (
         f"INSERT INTO cpus_duplicate_archive ({', '.join(archive_columns)}) "
@@ -254,7 +280,9 @@ def _migrate_name_key(conn):
                 row["family"], row["cores"], row["threads"], row["base_clock"],
                 row["boost_clock"], row["tdp"], row["socket"], row["process"],
                 row["memory_support"], row["igpu"], row["passmark_score"],
-                row["source_url"], row["processor_type"], row["updated_at"],
+                row["source_url"], row["processor_type"], row["number_of_sockets"],
+                row["price"], row["cpu_value"], row["thread_mark"], row["thread_value"],
+                row["power_perf"], row["test_date"], row["category"], row["updated_at"],
             ))
             conn.execute("DELETE FROM cpus WHERE id = ?", (row["id"],))
         conn.execute(
@@ -361,6 +389,14 @@ def verify_database() -> tuple[bool, str]:
                 "passmark_score": "INTEGER",
                 "source_url": "TEXT",
                 "processor_type": "TEXT",
+                "number_of_sockets": "TEXT",
+                "price": "TEXT",
+                "cpu_value": "TEXT",
+                "thread_mark": "INTEGER",
+                "thread_value": "TEXT",
+                "power_perf": "TEXT",
+                "test_date": "TEXT",
+                "category": "TEXT",
                 "updated_at": "TEXT",
             }
             if not set(expected_cpu_types).issubset(cpu_info):
@@ -583,7 +619,7 @@ def _backup_before_schema_upgrade():
         valid, message = verify_database()
         if not valid:
             raise RuntimeError(
-                "Existing schema v3 failed validation; refusing automatic "
+                "Existing schema failed validation; refusing automatic "
                 f"modification: {message}. Back up the database before repairing it."
             )
         return None
@@ -606,6 +642,8 @@ def init_db():
                 process TEXT, memory_support TEXT, igpu TEXT,
                 passmark_score INTEGER, source_url TEXT,
                 processor_type TEXT NOT NULL DEFAULT 'unknown' CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown')),
+                number_of_sockets TEXT, price TEXT, cpu_value TEXT, thread_mark INTEGER,
+                thread_value TEXT, power_perf TEXT, test_date TEXT, category TEXT,
                 updated_at TEXT DEFAULT (datetime('now'))
             )
         """)
@@ -614,6 +652,7 @@ def init_db():
         if "processor_type" not in _columns(conn, "cpus"):
             conn.execute("ALTER TABLE cpus ADD COLUMN processor_type TEXT NOT NULL DEFAULT 'unknown' CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown'))")
         _create_archive(conn)
+        _migrate_passmark_csv_columns(conn)
         _create_source_aliases(conn)
         _migrate_missing_values(conn)
         _migrate_name_key(conn)
