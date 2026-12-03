@@ -10,14 +10,14 @@ CSV Apply or database-publication mechanism.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
-from dataclasses import replace
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sys
 import tempfile
-from typing import Callable, Iterable, Mapping
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
+from datetime import datetime, timezone
+from pathlib import Path
 
 from cpu_data.domain.cpu import CPURecord
 from cpu_data.domain.identity import normalize_cpu_name
@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     except FileExistsError as error:
         print(f"Report already exists; choose a new path: {error}", file=sys.stderr)
         return 2
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - CLI boundary reports staging failures
         print(f"CSV/PassMark staging failed: {error}", file=sys.stderr)
         return 1
 
