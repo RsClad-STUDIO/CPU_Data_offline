@@ -280,12 +280,14 @@ class CSVMapperTests(unittest.TestCase):
 
     def test_accepts_csv_at_data_row_limit(self):
         from cpu_data.infrastructure.importers import csv_reader
+
         with patch.object(csv_reader, "MAX_CSV_ROWS", 2):
             document = csv_reader.read_csv(b"CPU Name\nCPU A\nCPU B\n")
         self.assertEqual(len(document.rows), 2)
 
     def test_preview_does_not_import_or_write_to_database(self):
         import inspect
+
         from cpu_data.infrastructure.importers import csv_mapper
         source = inspect.getsource(csv_mapper)
         self.assertNotIn("sqlite3", source)
