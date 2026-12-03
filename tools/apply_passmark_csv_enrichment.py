@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarded PassMark CSV enrichment; default mode is read-only preview."""
+"""Guarded full-field PassMark CSV import; default mode is read-only preview."""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,7 @@ CONFIRMATION = "APPLY PASSMARK CSV ENRICHMENT"
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="PassMark CSVから既存CPUの不足項目だけを補完します。既定は読み取り専用です。"
+        description="PassMark CSVの全対応項目を既存CPUへ反映します。空欄は既存値を維持します。既定は読み取り専用です。"
     )
     parser.add_argument("csv_path", type=Path, help="PassMark CSVファイル")
     parser.add_argument("--encoding", help="CSV文字コードを明示指定")
@@ -59,10 +59,10 @@ def main(argv=None) -> int:
         f"ambiguous={counts['ambiguous']}, "
         f"errors={counts['error']}"
     )
-    print("Eligible fields: cores, tdp, socket")
-    print("PassMark scores: never imported")
-    print("New CPU records: never inserted")
-    print("Existing non-empty details: never overwritten")
+    print("Mapped fields: Number of Sockets, Cores, Price, CPU Mark, CPU Value, Thread Mark, Thread Value, TDP (W), Power Perf., Test Date, Socket, Category")
+    print("Blank/Unknown CSV values: existing database values are preserved")
+    print("Populated CSV values: applied to the matching CPU, replacing that field")
+    print("New CPU records: skipped by this enrichment command")
 
     if counts["ambiguous"] or counts["error"]:
         print("Apply blocked: resolve ambiguous or invalid CSV rows first.", file=sys.stderr)
@@ -94,7 +94,7 @@ def main(argv=None) -> int:
     print(f"Unmatched CSV rows skipped: {result.unmatched_rows}")
     print(f"Updated CPUs: {result.updated_rows}")
     print(f"Matched CPUs with no missing eligible fields: {result.unchanged_rows}")
-    print(f"Filled fields: {dict(result.filled_fields)}")
+    print(f"Applied fields: {dict(result.filled_fields)}")
     print(f"CPU count (unchanged): {result.cpu_count}")
     print(f"Verified backup: {result.backup_path or '(not needed; no changes)'}")
     return 0
