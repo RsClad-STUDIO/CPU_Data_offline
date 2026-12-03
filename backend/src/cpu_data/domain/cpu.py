@@ -78,14 +78,19 @@ class CPURecord:
             if score is not None:
                 if isinstance(score, bool):
                     raise ValueError(f"{label} must be an integer or None")
-                try:
-                    normalized_score = str(score).replace(",", "").strip()
-                    converted = int(normalized_score)
-                    if normalized_score != str(converted):
+                if isinstance(score, float):
+                    if not score.is_integer():
                         raise ValueError(f"{label} must be an integer or None")
-                    score = converted
-                except (TypeError, ValueError, OverflowError) as error:
-                    raise ValueError(f"{label} must be an integer or None") from error
+                    score = int(score)
+                else:
+                    try:
+                        normalized_score = str(score).replace(",", "").strip()
+                        converted = int(normalized_score)
+                        if normalized_score != str(converted):
+                            raise ValueError(f"{label} must be an integer or None")
+                        score = converted
+                    except (TypeError, ValueError, OverflowError) as error:
+                        raise ValueError(f"{label} must be an integer or None") from error
             scores[field] = score
         string_fields = (
             "brand", "family", "cores", "threads", "base_clock", "boost_clock",
