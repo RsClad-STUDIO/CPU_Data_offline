@@ -35,6 +35,18 @@ class CSVMapperTests(unittest.TestCase):
         preview = preview_csv(b"CPU Name,Processor Type\\nExample CPU,__CLEAR__\\n")
         self.assertEqual(preview.rows[0].status, "error")
 
+    def test_missing_processor_type_defaults_to_unknown_for_new_rows(self):
+        preview = preview_csv(b"CPU Name\\nNew CPU\\n")
+        self.assertEqual(preview.rows[0].record.processor_type, "unknown")
+
+    def test_missing_processor_type_preserves_existing_type_on_update(self):
+        preview = preview_csv(
+            b"CPU Name\\nExisting SoC\\n",
+            existing_records=[{"name": "Existing SoC", "processor_type": "soc"}],
+        )
+        self.assertEqual(preview.rows[0].status, "update")
+        self.assertEqual(preview.rows[0].record.processor_type, "soc")
+
     def test_generic_score_is_not_assigned_to_passmark(self):
         preview = preview_csv(b"CPU Name,Score\nIntel Core i7-13700K,45646\n")
         self.assertIsNone(preview.rows[0].record.passmark_score)

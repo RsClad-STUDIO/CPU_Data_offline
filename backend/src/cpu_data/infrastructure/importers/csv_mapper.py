@@ -226,6 +226,8 @@ def preview_csv(
             direct = existing_by_key.get(normalize_cpu_name(original_name), [])
             alias_matches = alias_by_key.get(normalize_cpu_name(original_name), []) if source_name else []
             matched_by = None
+            if not direct and len(alias_matches) > 1:
+                raise ValueError("Multiple source aliases match this name in the selected source namespace")
             if not direct and len(alias_matches) == 1:
                 canonical = alias_matches[0]['canonical_record']
                 record_values = {
@@ -262,6 +264,17 @@ def preview_csv(
                 status = "update"
             else:
                 status = "new"
+            if record.processor_type is None:
+                processor_type = "unknown"
+                if status == "update":
+                    existing = existing_by_key[key][0]
+                    try:
+                        processor_type = existing["processor_type"] or "unknown"
+                    except (KeyError, IndexError, TypeError):
+                        processor_type = "unknown"
+                record = CPURecord.from_mapping({
+                    **record.to_mapping(), "processor_type": processor_type
+                })
         preview_rows.append(CSVPreviewRow(
             row_number=row_number,
             status=status,
