@@ -115,8 +115,8 @@ class CSVMapperTests(unittest.TestCase):
 
     def test_source_alias_preview_preserves_canonical_passmark_score(self):
         preview = preview_csv(
-            b"CPU Name,PassMark Score,Brand\\n"
-            b"Alias CPU,999,AMD\\n",
+            b"CPU Name,PassMark Score,Brand" + bytes([10])
+            + b"Alias CPU,999,AMD" + bytes([10]),
             existing_records=[{
                 "name": "Canonical CPU",
                 "passmark_score": 12345,
