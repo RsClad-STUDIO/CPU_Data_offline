@@ -23,25 +23,25 @@ class CSVMapperTests(unittest.TestCase):
 
 
     def test_maps_processor_type_headers_and_normalizes_case(self):
-        preview = preview_csv(b"CPU Name,Product Type\\nExample SoC,SOC\\n")
+        preview = preview_csv(b"CPU Name,Product Type\nExample SoC,SOC\n")
         self.assertEqual(preview.rows[0].status, "new")
         self.assertEqual(preview.rows[0].record.processor_type, "soc")
 
     def test_rejects_invalid_processor_type(self):
-        preview = preview_csv(b"CPU Name,Processor Type\\nExample CPU,system\\n")
+        preview = preview_csv(b"CPU Name,Processor Type\nExample CPU,system\n")
         self.assertEqual(preview.rows[0].status, "error")
 
     def test_rejects_clear_marker_for_processor_type(self):
-        preview = preview_csv(b"CPU Name,Processor Type\\nExample CPU,__CLEAR__\\n")
+        preview = preview_csv(b"CPU Name,Processor Type\nExample CPU,__CLEAR__\n")
         self.assertEqual(preview.rows[0].status, "error")
 
     def test_missing_processor_type_defaults_to_unknown_for_new_rows(self):
-        preview = preview_csv(b"CPU Name\\nNew CPU\\n")
+        preview = preview_csv(b"CPU Name\nNew CPU\n")
         self.assertEqual(preview.rows[0].record.processor_type, "unknown")
 
     def test_missing_processor_type_preserves_existing_type_on_update(self):
         preview = preview_csv(
-            b"CPU Name\\nExisting SoC\\n",
+            b"CPU Name\nExisting SoC\n",
             existing_records=[{"name": "Existing SoC", "processor_type": "soc"}],
         )
         self.assertEqual(preview.rows[0].status, "update")
