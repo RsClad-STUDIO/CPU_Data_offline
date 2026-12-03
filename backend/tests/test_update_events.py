@@ -4,6 +4,17 @@ from unittest.mock import patch
 from cpu_data.application import update
 
 
+# These tests isolate update orchestration from SQLite persistence. The alias
+# integration tests exercise the real schema separately.
+def _patch_alias_storage(update):
+    return [
+        patch.object(update, "resolve_source_alias", return_value=None),
+        patch.object(update, "resolve_source_alias_by_record_id", return_value=None),
+        patch.object(update, "get_cpu_by_name", return_value={"id": 1}),
+        patch.object(update, "add_source_alias"),
+    ]
+
+
 def cpu(name):
     return {
         "name": name,
@@ -29,6 +40,10 @@ class UpdateEventTests(unittest.TestCase):
         items = [cpu("CPU A"), cpu("CPU B")]
         events = []
         with patch.object(update, "init_db"), \
+             patch.object(update, "resolve_source_alias", return_value=None), \
+             patch.object(update, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(update, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(update, "add_source_alias"), \
              patch.object(update, "fetch_cpu_list", return_value=items), \
              patch.object(update, "get_meta", side_effect=lambda key: "false" if key == "update_in_progress" else None), \
              patch.object(update, "set_meta"), \
@@ -57,6 +72,10 @@ class UpdateEventTests(unittest.TestCase):
             token.cancel()
 
         with patch.object(update, "init_db"), \
+             patch.object(update, "resolve_source_alias", return_value=None), \
+             patch.object(update, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(update, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(update, "add_source_alias"), \
              patch.object(update, "fetch_cpu_list", return_value=items), \
              patch.object(update, "get_meta", side_effect=lambda key: "false" if key == "update_in_progress" else None), \
              patch.object(update, "set_meta", set_meta), \
@@ -82,6 +101,10 @@ class UpdateEventTests(unittest.TestCase):
         events = []
         items = [cpu("CPU A")]
         with patch.object(update, "init_db"), \
+             patch.object(update, "resolve_source_alias", return_value=None), \
+             patch.object(update, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(update, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(update, "add_source_alias"), \
              patch.object(update, "fetch_cpu_list", return_value=items), \
              patch.object(update, "get_meta", side_effect=lambda key: "false" if key == "update_in_progress" else None), \
              patch.object(update, "set_meta"), \
@@ -97,6 +120,10 @@ class UpdateEventTests(unittest.TestCase):
         events = []
         items = [cpu("CPU A")]
         with patch.object(update, "init_db"), \
+             patch.object(update, "resolve_source_alias", return_value=None), \
+             patch.object(update, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(update, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(update, "add_source_alias"), \
              patch.object(update, "fetch_cpu_list", return_value=items), \
              patch.object(update, "set_meta"), \
              patch.object(update, "upsert_many"), \
@@ -116,6 +143,10 @@ class UpdateEventTests(unittest.TestCase):
             "update_cpu_list_fingerprint": update._cpu_list_fingerprint(items),
         }
         with patch.object(update, "init_db"), \
+             patch.object(update, "resolve_source_alias", return_value=None), \
+             patch.object(update, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(update, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(update, "add_source_alias"), \
              patch.object(update, "fetch_cpu_list", return_value=items), \
              patch.object(update, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(update, "set_meta"), \
