@@ -1,7 +1,7 @@
-"""Safe, PassMark-scoped CSV enrichment for missing CPU attributes.
+"""Safe PassMark CSV import for all mapped catalogue and benchmark fields.
 
-Only existing CPUs matched by canonical name or a PassMark source alias are
-eligible. This workflow never inserts CPUs and never updates PassMark scores.
+Only exact canonical-name or PassMark-alias matches are eligible. Non-empty
+CSV values are applied; blank and unknown values preserve database values.
 """
 from __future__ import annotations
 
@@ -29,12 +29,25 @@ from .csv_import import (
 
 PASSMARK_SOURCE = "passmark"
 PASSMARK_PROFILE = "passmark-csv-enrichment-v1"
-ENRICHABLE_FIELDS = ("cores", "tdp", "socket")
+ENRICHABLE_FIELDS = (
+    "number_of_sockets", "cores", "price", "passmark_score", "cpu_value",
+    "thread_mark", "thread_value", "tdp", "power_perf", "test_date",
+    "socket", "category",
+)
 _COLUMN_MAPPING = {
     "CPU Name": "name",
+    "Number of Sockets": "number_of_sockets",
     "Cores": "cores",
+    "Price": "price",
+    "CPU Mark": "passmark_score",
+    "CPU Value": "cpu_value",
+    "Thread Mark": "thread_mark",
+    "Thread Value": "thread_value",
     "TDP (W)": "tdp",
+    "Power Perf.": "power_perf",
+    "Test Date": "test_date",
     "Socket": "socket",
+    "Category": "category",
 }
 
 
@@ -82,21 +95,23 @@ def _is_missing(value: object) -> bool:
     return normalize_optional_text(value) is None
 
 
-def _normalize_candidate(field: str, value: object, row_number: int) -> str | None:
-    if _is_missing(value):
+def _normalize_candidate(field: str, value: object, row_number: int):
+    if value is None or (isinstance(value, str) and _is_missing(value)):
         return None
     text = str(value).strip()
+    if field in {"passmark_score", "thread_mark"}:
+        if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)", text):
+            label = "CPU Mark" if field == "passmark_score" else "Thread Mark"
+            raise ValueError(
+                f"CSV row {row_number}: {label} must be a non-negative whole number"
+            )
+        return int(text.replace(",", ""))
     if field == "cores":
-        if not re.fullmatch(r"[0-9]+", text):
+        if not re.fullmatch(r"[0-9]+", text) or int(text) < 1:
             raise ValueError(
                 f"CSV row {row_number}: Cores must be a positive whole number"
             )
-        number = int(text)
-        if number < 1:
-            raise ValueError(
-                f"CSV row {row_number}: Cores must be a positive whole number"
-            )
-        return str(number)
+        return str(int(text))
     if field == "tdp":
         match = re.fullmatch(
             r"([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(?:w)?",
@@ -110,17 +125,15 @@ def _normalize_candidate(field: str, value: object, row_number: int) -> str | No
         try:
             amount = Decimal(match.group(1))
         except InvalidOperation as error:
-            raise ValueError(
-                f"CSV row {row_number}: invalid TDP value"
-            ) from error
+            raise ValueError(f"CSV row {row_number}: invalid TDP value") from error
         if not amount.is_finite() or amount <= 0:
             raise ValueError(
                 f"CSV row {row_number}: TDP must be a positive finite number"
             )
         return format(amount.normalize(), "f")
-    if field == "socket":
+    if field in ENRICHABLE_FIELDS:
         return text
-    raise ValueError(f"Unsupported enrichment field: {field}")
+    raise ValueError(f"Unsupported PassMark CSV field: {field}")
 
 
 def _logical_database_fingerprint(connection: sqlite3.Connection) -> str:
@@ -174,7 +187,7 @@ def _build_update_plan(
     if preview.source_name != PASSMARK_SOURCE or preview.profile != PASSMARK_PROFILE:
         raise ValueError("Preview is not a PassMark CSV enrichment preview")
 
-    updates: dict[int, dict[str, str]] = {}
+    updates: dict[int, dict[str, object]] = {}
     matched_rows = 0
     unmatched_rows = 0
     seen_keys: set[str] = set()
@@ -214,15 +227,15 @@ def _build_update_plan(
             )
 
         matched_rows += 1
-        fields_to_fill: dict[str, str] = {}
+        fields_to_apply: dict[str, object] = {}
         for field in ENRICHABLE_FIELDS:
             candidate = _normalize_candidate(
                 field, record_values.get(field), row.row_number
             )
-            if candidate is not None and _is_missing(existing[field]):
-                fields_to_fill[field] = candidate
-        if fields_to_fill:
-            updates[int(existing["id"])] = fields_to_fill
+            if candidate is not None and candidate != existing[field]:
+                fields_to_apply[field] = candidate
+        if fields_to_apply:
+            updates[int(existing["id"])] = fields_to_apply
 
     return updates, matched_rows, unmatched_rows
 
@@ -253,10 +266,11 @@ def _verify_backup(path: Path, expected_fingerprint: str, expected_count: int) -
 def apply_passmark_csv_enrichment(
     preview: CSVPreview,
 ) -> PassMarkCSVEnrichmentResult:
-    """Back up and atomically fill only missing cores/TDP/socket values.
+    """Back up and atomically apply all populated PassMark CSV fields.
 
-    New CPUs are skipped. Existing non-empty details and all PassMark scores
-    are preserved. The configured application database is the only target.
+    New CPUs are skipped by this enrichment workflow. Blank/unknown cells
+    preserve existing values; populated cells replace their corresponding
+    stored values. The configured application database is the only target.
     """
     if not isinstance(preview, CSVPreview):
         raise TypeError("preview must be a CSVPreview")
