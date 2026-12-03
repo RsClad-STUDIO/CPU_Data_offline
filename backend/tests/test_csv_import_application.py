@@ -73,11 +73,11 @@ class CSVImportApplicationTests(unittest.TestCase):
                 before = hashlib.sha256(db_path.read_bytes()).hexdigest()
 
                 preview = preview_csv_import(
-                    b"CPU Name,Brand\\nVendor CPU Model,Vendor\\n",
+                    b"CPU Name,Brand\nVendor CPU Model,Vendor\n",
                     source_name="Vendor-A",
                 )
                 wrong_source = preview_csv_import(
-                    b"CPU Name,Brand\\nVendor CPU Model,Vendor\\n",
+                    b"CPU Name,Brand\nVendor CPU Model,Vendor\n",
                     source_name="vendor-b",
                 )
 
@@ -318,7 +318,8 @@ class CSVImportApplicationTests(unittest.TestCase):
                         brand TEXT, family TEXT, cores TEXT, threads TEXT,
                         base_clock TEXT, boost_clock TEXT, tdp TEXT, socket TEXT,
                         process TEXT, memory_support TEXT, igpu TEXT,
-                        passmark_score INTEGER, source_url TEXT, updated_at TEXT
+                        passmark_score INTEGER, source_url TEXT,
+                        processor_type TEXT NOT NULL DEFAULT 'unknown', updated_at TEXT
                     )
                 """)
                 connection.execute(
@@ -336,7 +337,7 @@ class CSVImportApplicationTests(unittest.TestCase):
                 connection.close()
 
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
-            preview = preview_csv(b"CPU Name,Brand\\nCPU A,Vendor A\\n")
+            preview = preview_csv(b"CPU Name,Brand\nCPU A,Vendor A\n")
 
             with patch.object(database, "DB_PATH", configured_db):
                 with self.assertRaisesRegex(
@@ -421,7 +422,7 @@ class CSVImportApplicationTests(unittest.TestCase):
                 self.skipTest(f"Hard links are unavailable in this environment: {error}")
 
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
-            preview = preview_csv(b"CPU Name,Brand\\nCPU B,Vendor B\\n")
+            preview = preview_csv(b"CPU Name,Brand\nCPU B,Vendor B\n")
             before = hashlib.sha256(external_db.read_bytes()).hexdigest()
 
             with patch.object(database, "DB_PATH", configured_db):
@@ -455,7 +456,7 @@ class CSVImportApplicationTests(unittest.TestCase):
                 self.skipTest(f"Symlinks are unavailable in this environment: {error}")
 
             from cpu_data.infrastructure.importers.csv_mapper import preview_csv
-            preview = preview_csv(b"CPU Name,Brand\\nCPU B,Vendor B\\n")
+            preview = preview_csv(b"CPU Name,Brand\nCPU B,Vendor B\n")
             before = hashlib.sha256(external_db.read_bytes()).hexdigest()
 
             with patch.object(database, "DB_PATH", configured_db):
