@@ -3,6 +3,8 @@ from dataclasses import asdict, dataclass
 from collections.abc import Mapping
 from typing import Any
 
+from .missing_values import normalize_optional_text
+
 PROCESSOR_TYPES = frozenset({'cpu', 'soc', 'apu', 'accelerator', 'unknown'})
 
 
@@ -28,6 +30,16 @@ class CPURecord:
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("CPU name must be a non-empty string")
+        optional_text_fields = (
+            "brand", "family", "cores", "threads", "base_clock", "boost_clock",
+            "tdp", "socket", "process", "memory_support", "igpu", "source_url",
+        )
+        for field in optional_text_fields:
+            try:
+                normalized_value = normalize_optional_text(getattr(self, field))
+            except TypeError as error:
+                raise ValueError(f"{field} must be a string or None") from error
+            object.__setattr__(self, field, normalized_value)
         if self.processor_type is not None:
             if not isinstance(self.processor_type, str):
                 raise ValueError('Processor type must be a string or None')
@@ -69,7 +81,7 @@ class CPURecord:
         )
         normalized = {
             field: (
-                str(values[field]).strip()
+                normalize_optional_text(str(values[field]))
                 if values.get(field) is not None else None
             )
             for field in string_fields

@@ -60,7 +60,7 @@ class DatabaseTests(unittest.TestCase):
                                "125 W","LGA1700",None,None,"UHD 770",44000,"nano","2026-01-01"))
             conn.execute(sql, ("intel core i7-13700k","Intel",None,None,None,"3.4 GHz",
                                "5.4 GHz",None,None,"10 nm",None,None,46000,"passmark","2026-02-01"))
-            # This fixture represents the pre-v3 schema; set the version marker
+            # This fixture represents the pre-v4 schema; set the version marker
             # accordingly so init_db exercises the migration path.
             conn.execute(
                 "UPDATE meta SET value = '2' WHERE key = 'schema_version'"
@@ -92,7 +92,7 @@ class DatabaseTests(unittest.TestCase):
                 ("Duplicate CPU", name_key, "soc"),
             )
             # The duplicate-recovery fixture deliberately removes the v3
-            # unique index and exercises the v2-to-v3 migration path.
+            # unique index and exercises the pre-v4 migration path.
             conn.execute(
                 "UPDATE meta SET value = '2' WHERE key = 'schema_version'"
             )
@@ -209,7 +209,7 @@ class DatabaseTests(unittest.TestCase):
             )
 
         db.init_db()
-        backups = list(self.db_path.parent.glob("cpu.db.pre-v3-*.bak"))
+        backups = list(self.db_path.parent.glob("cpu.db.pre-v4-*.bak"))
         self.assertEqual(len(backups), 1)
         with closing(sqlite3.connect(backups[0])) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM cpus").fetchone()[0], 1)
@@ -245,8 +245,8 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(row["threads"], "16")
         self.assertEqual(row["passmark_score"], 12345)
         self.assertEqual(row["processor_type"], "unknown")
-        self.assertEqual(db.get_meta("schema_version"), "3")
-        self.assertEqual(len(list(self.db_path.parent.glob("cpu.db.pre-v3-*.bak"))), 1)
+        self.assertEqual(db.get_meta("schema_version"), "4")
+        self.assertEqual(len(list(self.db_path.parent.glob("cpu.db.pre-v4-*.bak"))), 1)
 
 
     def test_schema_v2_migration_rolls_back_all_schema_changes_on_failure(self):
@@ -296,7 +296,7 @@ class DatabaseTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             conn.execute(
-                "INSERT INTO meta(key, value) VALUES('schema_version', '4')"
+                "INSERT INTO meta(key, value) VALUES('schema_version', '5')"
             )
         with self.assertRaises(RuntimeError):
             db.init_db()

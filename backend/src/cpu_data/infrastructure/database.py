@@ -12,10 +12,11 @@ import tempfile
 from ..config import SETTINGS
 from ..domain.identity import normalize_cpu_name
 from ..domain.cpu import PROCESSOR_TYPES
+from ..domain.missing_values import normalize_optional_text
 
 PROJECT_ROOT = os.fspath(SETTINGS.project_root)
 DB_PATH = SETTINGS.db_path
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 CPU_COLUMNS = (
     "name", "brand", "family", "cores", "threads", "base_clock",
     "boost_clock", "tdp", "socket", "process", "memory_support",
@@ -149,6 +150,46 @@ def _merge(rows):
     if dates:
         merged["updated_at"] = max(dates, key=_timestamp_key)
     return merged
+
+
+
+_OPTIONAL_CPU_TEXT_COLUMNS = (
+    "brand", "family", "cores", "threads", "base_clock", "boost_clock",
+    "tdp", "socket", "process", "memory_support", "igpu", "source_url",
+)
+
+
+def _migrate_missing_values(conn):
+    """Convert legacy textual missing-value sentinels to SQL NULL."""
+    tables = {
+        row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    for table, id_column in (("cpus", "id"), ("cpus_duplicate_archive", "archive_id")):
+        if table not in tables:
+            continue
+        available = _columns(conn, table)
+        fields = [field for field in _OPTIONAL_CPU_TEXT_COLUMNS if field in available]
+        if not fields:
+            continue
+        escaped_fields = ", ".join(f'"{field}"' for field in fields)
+        rows = conn.execute(
+            f'SELECT "{id_column}", {escaped_fields} FROM "{table}"'
+        ).fetchall()
+        for row in rows:
+            updates = {
+                field: None
+                for index, field in enumerate(fields, start=1)
+                if row[index] is not None
+                and normalize_optional_text(row[index]) is None
+            }
+            if updates:
+                assignments = ", ".join(f'"{field}" = ?' for field in updates)
+                conn.execute(
+                    f'UPDATE "{table}" SET {assignments} WHERE "{id_column}" = ?',
+                    (*updates.values(), row[0]),
+                )
 
 
 def _migrate_name_key(conn):
@@ -535,7 +576,7 @@ def _backup_before_schema_upgrade():
         return None
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    destination = path.with_name(f"{path.name}.pre-v3-{timestamp}.bak")
+    destination = path.with_name(f"{path.name}.pre-v{SCHEMA_VERSION}-{timestamp}.bak")
     return backup_database(destination)
 
 
@@ -561,6 +602,7 @@ def init_db():
             conn.execute("ALTER TABLE cpus ADD COLUMN processor_type TEXT NOT NULL DEFAULT 'unknown' CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown'))")
         _create_archive(conn)
         _create_source_aliases(conn)
+        _migrate_missing_values(conn)
         _migrate_name_key(conn)
         conn.execute(
             "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
@@ -638,6 +680,14 @@ def _prepare(data):
     record = {c: data.get(c) for c in INSERT_COLUMNS}
     record["name"] = name.strip() if isinstance(name, str) else name
     record["name_key"] = normalize_cpu_name(name)
+    for field in _OPTIONAL_CPU_TEXT_COLUMNS:
+        try:
+            value = record.get(field)
+            record[field] = (
+                normalize_optional_text(str(value)) if value is not None else None
+            )
+        except TypeError as error:
+            raise ValueError(f"{field} must be a string or None") from error
     processor_type = data.get("processor_type")
     if processor_type is not None:
         if not isinstance(processor_type, str) or processor_type.strip().casefold() not in PROCESSOR_TYPES:

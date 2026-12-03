@@ -17,6 +17,7 @@ import sqlite3
 from typing import Mapping
 
 from ..domain.identity import normalize_cpu_name
+from ..domain.missing_values import normalize_optional_text
 from ..infrastructure import database
 from ..infrastructure.importers.csv_mapper import CSVPreview
 from ..infrastructure.importers.csv_reader import read_csv
@@ -29,9 +30,6 @@ from .csv_import import (
 PASSMARK_SOURCE = "passmark"
 PASSMARK_PROFILE = "passmark-csv-enrichment-v1"
 ENRICHABLE_FIELDS = ("cores", "tdp", "socket")
-_MISSING_VALUES = frozenset({
-    "", "unknown", "n/a", "na", "none", "null", "-", "—", "not specified",
-})
 _COLUMN_MAPPING = {
     "CPU Name": "name",
     "Cores": "cores",
@@ -81,7 +79,7 @@ def preview_passmark_csv_enrichment(
 
 
 def _is_missing(value: object) -> bool:
-    return value is None or str(value).strip().casefold() in _MISSING_VALUES
+    return normalize_optional_text(value) is None
 
 
 def _normalize_candidate(field: str, value: object, row_number: int) -> str | None:
