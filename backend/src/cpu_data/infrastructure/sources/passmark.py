@@ -1,7 +1,7 @@
 """PassMark CPU list acquisition and deterministic HTML parsing."""
 import re
 import sys
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlparse
 from bs4 import BeautifulSoup
 from ..http import get as _default_get
 from .errors import DataSourceParseError
@@ -30,10 +30,19 @@ def _parse_cpu_list_html(html: str) -> list:
         score_text = cols[1].get_text(" ", strip=True)
         match = re.search(r"[\d,]+", score_text)
         score = int(match.group(0).replace(",", "")) if match else None
+        detail_url = urljoin(BASE_URL + "/", anchor["href"].strip())
+        query = parse_qs(urlparse(detail_url).query)
+        record_ids = query.get("id", [])
+        source_record_id = (
+            record_ids[0].strip()
+            if len(record_ids) == 1 and record_ids[0].strip().isdigit()
+            else None
+        )
         results.append({
             "name": name,
             "passmark_score": score,
-            "detail_url": urljoin(BASE_URL + "/", anchor["href"].strip()),
+            "detail_url": detail_url,
+            "source_record_id": source_record_id,
         })
     if not results:
         raise DataSourceParseError("PassMark CPU table contained no recognizable rows")
