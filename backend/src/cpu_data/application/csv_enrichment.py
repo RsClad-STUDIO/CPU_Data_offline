@@ -19,6 +19,7 @@ from typing import Mapping
 from ..domain.identity import normalize_cpu_name
 from ..infrastructure import database
 from ..infrastructure.importers.csv_mapper import CSVPreview
+from ..infrastructure.importers.csv_reader import read_csv
 from .csv_import import (
     _IMPORT_FIELDS,
     _existing_record_fingerprint,
@@ -56,12 +57,24 @@ def preview_passmark_csv_enrichment(
     encoding: str | None = None,
     delimiter: str = ",",
 ) -> CSVPreview:
-    """Preview the PassMark CSV against the configured DB without writing."""
+    """Preview the PassMark CSV against the configured DB without writing.
+
+    The CPU name column is required by the CSV mapper. Enrichment attributes
+    are optional, so only explicitly mapped columns present in this file are
+    passed to the mapper. Other recognized headers (such as Cores and Socket)
+    continue to use the importer's standard aliases.
+    """
+    document = read_csv(source, encoding=encoding, delimiter=delimiter)
+    column_mapping = {
+        header: target
+        for header, target in _COLUMN_MAPPING.items()
+        if header in document.headers
+    }
     return preview_csv_import(
         source,
         encoding=encoding,
         delimiter=delimiter,
-        column_mapping=_COLUMN_MAPPING,
+        column_mapping=column_mapping,
         source_name=PASSMARK_SOURCE,
         profile=PASSMARK_PROFILE,
     )
