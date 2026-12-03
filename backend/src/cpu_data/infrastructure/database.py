@@ -121,7 +121,7 @@ def _timestamp_key(value):
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)  # noqa: UP017 - retain Python 3.10 compatibility
+            parsed = parsed.replace(tzinfo=timezone.utc)  # noqa: FURB162, UP017 - interpret naive timestamps as UTC and retain Python 3.10 compatibility
         return parsed.timestamp()
     except (TypeError, ValueError, OverflowError):
         return 0.0
