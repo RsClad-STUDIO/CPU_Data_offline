@@ -5,16 +5,16 @@ eligible. This workflow never inserts CPUs and never updates PassMark scores.
 """
 from __future__ import annotations
 
+import hashlib
+import json
+import re
+import sqlite3
+from collections.abc import Mapping
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-import hashlib
-import json
 from pathlib import Path
-import re
-import sqlite3
-from typing import Mapping
 
 from ..domain.identity import normalize_cpu_name
 from ..domain.missing_values import normalize_optional_text
