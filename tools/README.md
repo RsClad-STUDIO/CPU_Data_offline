@@ -35,9 +35,9 @@ Optional input controls:
 
 ## Guarded production enrichment
 
-The separate `apply_passmark_csv_enrichment.py` command fills only missing
-attributes in existing CPU records from the PassMark CSV. It is not the staging
-utility above and does not import new CPUs.
+The separate `apply_passmark_csv_enrichment.py` command applies the complete
+13-column PassMark Mega List export to exact-matched existing CPU records. It is
+not the staging utility above and does not insert new CPUs.
 
 Preview only (default):
 
@@ -58,12 +58,14 @@ that the backup matches the active database snapshot.
 Rules:
 
 - Matches only canonical CPU names or exact aliases in the `passmark` source namespace; no fuzzy matching.
-- Only fills currently missing `cores`, `tdp`, and `socket` values.
-- Treats blank, NA, and Unknown-like values as missing; never imports them as facts.
-- Never inserts new CPU rows, changes canonical names, updates source aliases, or changes PassMark scores.
+- Applies Number of Sockets, Cores, Price, CPU Mark, CPU Value, Thread Mark,
+  Thread Value, TDP (W), Power Perf., Test Date, Socket, and Category.
+- Blank, NA, and Unknown-like values preserve the existing database value.
+- Populated CSV values replace the corresponding field, including CPU Mark.
+- Never inserts new CPU rows, changes canonical names, or reassigns source aliases.
 - Rejects ambiguous/error rows and stale previews; applies all eligible changes in one transaction.
 - Verifies SQLite integrity, foreign keys, and unchanged CPU count before commit and verifies the database after commit.
 - A backup remains available if post-apply verification reports a problem.
 
-The CSV has no CPU thread count, base/boost clock, family, process node,
-memory-support, or iGPU fields. This workflow cannot fill those attributes.
+The CSV does not provide CPU thread count, base/boost clock, family, process
+node, memory-support, or iGPU fields. Those attributes remain unchanged.
