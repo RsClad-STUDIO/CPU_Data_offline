@@ -5,8 +5,12 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+
+
 LOCALE_DIR = Path(__file__).resolve().parent.parent / "locales"
 _LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+
+
 class LocalizationError(ValueError):
     """Raised when a locale file is missing or invalid."""
 def available_languages(locale_dir: str | Path | None = None) -> tuple[str, ...]:
