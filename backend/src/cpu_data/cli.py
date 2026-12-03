@@ -67,7 +67,10 @@ def print_cpu_detail_plain(row):
     name = row["name"]
     print(f"\n── {name} " + "─" * max(0, 50 - len(name)))
     for field, label in FIELD_LABELS:
-        value = row[field]
+        try:
+            value = row[field]
+        except (KeyError, IndexError):
+            value = "unknown" if field == "processor_type" else None
         if value is None or value == "":
             value = "―"
         if field == "passmark_score":
