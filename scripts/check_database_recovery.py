@@ -9,11 +9,11 @@ Run from the repository root after installing the project:
 """
 from __future__ import annotations
 
-from contextlib import closing
 import shutil
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 from cpu_data.infrastructure import database as db
@@ -155,7 +155,7 @@ def main() -> int:
             print(f"Result: {migrated['count']} migrated CPUs, "
                   f"{migrated['archive_count']} archived duplicate")
             return 0
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - top-level diagnostic boundary for this standalone recovery check
         print(f"FAIL: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
     finally:
