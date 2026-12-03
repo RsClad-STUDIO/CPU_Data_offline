@@ -12,6 +12,17 @@ from cpu_data.application import update as updater
 from cpu_data.infrastructure import database
 
 
+# These tests isolate update orchestration from SQLite persistence. The alias
+# integration tests exercise the real schema separately.
+def _patch_alias_storage(updater):
+    return [
+        patch.object(updater, "resolve_source_alias", return_value=None),
+        patch.object(updater, "resolve_source_alias_by_record_id", return_value=None),
+        patch.object(updater, "get_cpu_by_name", return_value={"id": 1}),
+        patch.object(updater, "add_source_alias"),
+    ]
+
+
 PASSMARK_HTML = """
 <html><body>
 <table id="cputable">
@@ -281,6 +292,10 @@ class UpdaterParserTests(unittest.TestCase):
                 token.cancel()
 
         with patch.object(updater, "init_db"), \
+             patch.object(updater, "resolve_source_alias", return_value=None), \
+             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(updater, "add_source_alias"), \
              patch.object(updater, "fetch_cpu_list", return_value=items), \
              patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(updater, "set_meta") as set_meta, \
@@ -307,6 +322,10 @@ class UpdaterParserTests(unittest.TestCase):
         ]
         meta = {"update_in_progress": "false"}
         with patch.object(updater, "init_db"), \
+             patch.object(updater, "resolve_source_alias", return_value=None), \
+             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(updater, "add_source_alias"), \
              patch.object(updater, "fetch_cpu_list", return_value=items), \
              patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(updater, "set_meta") as set_meta, \
@@ -333,6 +352,10 @@ class UpdaterParserTests(unittest.TestCase):
             "update_cpu_list_fingerprint": updater._cpu_list_fingerprint(items),
         }
         with patch.object(updater, "init_db"), \
+             patch.object(updater, "resolve_source_alias", return_value=None), \
+             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(updater, "add_source_alias"), \
              patch.object(updater, "fetch_cpu_list", return_value=items), \
              patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(updater, "set_meta") as set_meta, \
@@ -363,6 +386,10 @@ class UpdaterParserTests(unittest.TestCase):
         }
         events = []
         with patch.object(updater, "init_db"), \
+             patch.object(updater, "resolve_source_alias", return_value=None), \
+             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(updater, "add_source_alias"), \
              patch.object(updater, "fetch_cpu_list", return_value=current_items), \
              patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(updater, "set_meta") as set_meta, \
@@ -396,6 +423,10 @@ class UpdaterParserTests(unittest.TestCase):
             "update_cpu_list_fingerprint": updater._cpu_list_fingerprint(old_items),
         }
         with patch.object(updater, "init_db"), \
+             patch.object(updater, "resolve_source_alias", return_value=None), \
+             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(updater, "add_source_alias"), \
              patch.object(updater, "fetch_cpu_list", return_value=changed_items), \
              patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(updater, "set_meta"), \
@@ -414,6 +445,10 @@ class UpdaterParserTests(unittest.TestCase):
         ]
         meta = {"update_in_progress": "true", "update_checkpoint": "CPU A"}
         with patch.object(updater, "init_db"), \
+             patch.object(updater, "resolve_source_alias", return_value=None), \
+             patch.object(updater, "resolve_source_alias_by_record_id", return_value=None), \
+             patch.object(updater, "get_cpu_by_name", return_value={"id": 1}), \
+             patch.object(updater, "add_source_alias"), \
              patch.object(updater, "fetch_cpu_list", return_value=items), \
              patch.object(updater, "get_meta", side_effect=lambda key: meta.get(key)), \
              patch.object(updater, "set_meta"), \
