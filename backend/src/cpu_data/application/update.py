@@ -261,7 +261,11 @@ def run_update(
                 raise ValueError(
                     f"PassMark name and record ID resolve to different CPUs: {source_name}"
                 )
-            if by_name and by_name["source_record_id"] not in (None, source_record_id):
+            if (
+                source_record_id
+                and by_name
+                and by_name["source_record_id"] not in (None, source_record_id)
+            ):
                 raise ValueError(
                     f"PassMark name is already assigned to a different record ID: {source_name}"
                 )
@@ -284,14 +288,14 @@ def run_update(
             # Keep a renamed historical alias as the single owner of the ID.
             # The current display name is also retained as an alias, without
             # violating the source+record-ID uniqueness constraint.
-            add_source_alias(
-                int(cpu["id"]), "passmark", source_name,
-                source_record_id=(
-                    source_record_id if source_record_id and not id_already_registered
-                    else None
-                ),
-                source_url=source_url,
-            )
+            if source_record_id:
+                add_source_alias(
+                    int(cpu["id"]), "passmark", source_name,
+                    source_record_id=(
+                        source_record_id if not id_already_registered else None
+                    ),
+                    source_url=source_url,
+                )
         saved = len(records)
         if not fast:
             last_checkpoint = records[-1]["name"]
