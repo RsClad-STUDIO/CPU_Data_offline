@@ -135,7 +135,7 @@ class CSVMapperTests(unittest.TestCase):
         )
         self.assertEqual(preview.rows[0].status, "update")
 
-    def test_source_alias_preview_preserves_canonical_passmark_score(self):
+    def test_passmark_source_alias_uses_csv_cpu_mark(self):
         preview = preview_csv(
             b"CPU Name,PassMark Score,Brand" + bytes([10])
             + b"Alias CPU,999,AMD" + bytes([10]),
@@ -158,7 +158,7 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(row.status, "update")
         self.assertEqual(row.matched_by, "source_alias")
         self.assertEqual(row.record.name, "Canonical CPU")
-        self.assertEqual(row.record.passmark_score, 12345)
+        self.assertEqual(row.record.passmark_score, 999)
         self.assertEqual(row.record.brand, "AMD")
 
     def test_classifies_unmatched_cpu_as_new(self):
