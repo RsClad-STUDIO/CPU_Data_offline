@@ -134,6 +134,14 @@ def _staging_snapshot(conn: sqlite3.Connection) -> dict:
         raise RuntimeError(
             f"Expected {EXPECTED_STAGING_COUNT} staging CPUs; found {len(cpu_rows)}"
         )
+    total_passmark_aliases = conn.execute(
+        "SELECT COUNT(*) FROM cpu_source_aliases WHERE source = ?",
+        (PASSMARK_SOURCE,),
+    ).fetchone()[0]
+    if total_passmark_aliases != EXPECTED_STAGING_COUNT:
+        raise RuntimeError(
+            f"Expected {EXPECTED_STAGING_COUNT} total PassMark aliases; found {total_passmark_aliases}"
+        )
     alias_rows = conn.execute(
         """
         SELECT a.cpu_id, a.source_name, a.source_name_key,
@@ -178,8 +186,9 @@ def _staging_snapshot(conn: sqlite3.Connection) -> dict:
             raise RuntimeError(
                 f"Staging CPU name and PassMark alias disagree for ID {record_id}"
             )
-        if item["passmark_score"] is None or isinstance(item["passmark_score"], bool):
-            raise RuntimeError(f"Missing PassMark score for ID {record_id}")
+        score = item["passmark_score"]
+        if isinstance(score, bool) or not isinstance(score, int) or score < 0:
+            raise RuntimeError(f"Invalid PassMark score for ID {record_id}: {score!r}")
         alias_url = item["source_url"] or item["cpu_source_url"]
         if _record_id_from_url(alias_url) != record_id:
             raise RuntimeError(f"Staging alias URL/ID mismatch for ID {record_id}")
