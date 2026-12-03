@@ -216,13 +216,6 @@ def _build_update_plan(
     return updates, matched_rows, unmatched_rows
 
 
-def _read_database_fingerprint(path: Path) -> tuple[str, int]:
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as connection:
-        connection.row_factory = sqlite3.Row
-        count = int(connection.execute("SELECT COUNT(*) FROM cpus").fetchone()[0])
-        return _logical_database_fingerprint(connection), count
-
-
 def _verify_backup(path: Path, expected_fingerprint: str, expected_count: int) -> None:
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as connection:
         connection.row_factory = sqlite3.Row
