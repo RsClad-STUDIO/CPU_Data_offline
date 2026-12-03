@@ -2,11 +2,12 @@
 import re
 import sys
 from urllib.parse import parse_qs, urljoin, urlparse
+
 from bs4 import BeautifulSoup
+
+from ...domain.identity import normalize_cpu_name
 from ..http import get as _default_get
 from .errors import DataSourceParseError
-from ...domain.vendors import classify_vendor as _brand
-from ...domain.identity import normalize_cpu_name
 
 BASE_URL = "https://www.cpubenchmark.net"
 CPU_LIST_URL = f"{BASE_URL}/cpu-list/all"
