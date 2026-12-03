@@ -11,6 +11,8 @@ from typing import Callable
 
 from ..infrastructure.database import (
     init_db, upsert_many, set_meta, get_meta, count_cpus,
+    get_cpu_by_name, add_source_alias, resolve_source_alias,
+    resolve_source_alias_by_record_id,
 )
 from ..infrastructure.http import get as _get, HEADERS, SESSION
 from ..infrastructure.sources import passmark, nanoreview
@@ -153,7 +155,10 @@ def _record_without_specs(item):
 def _cpu_list_fingerprint(cpu_list):
     """Return a stable fingerprint for the ordered PassMark source rows."""
     source_rows = [
-        [item.get("name"), item.get("passmark_score"), item.get("detail_url")]
+        [
+            item.get("name"), item.get("passmark_score"),
+            item.get("detail_url"), item.get("source_record_id"),
+        ]
         for item in cpu_list
     ]
     payload = json.dumps(
@@ -240,10 +245,53 @@ def run_update(
         nonlocal records, last_checkpoint
         if not records:
             return
-        normalized = [
-            CPURecord.from_mapping(record).to_mapping() for record in records
-        ]
+        normalized = []
+        alias_metadata = []
+        for raw_record in records:
+            record = dict(raw_record)
+            source_record_id = record.pop("_passmark_source_record_id", None)
+            source_name = record.pop("_passmark_source_name", record["name"])
+            source_url = record.get("source_url")
+            by_id = (
+                resolve_source_alias_by_record_id("passmark", source_record_id)
+                if source_record_id else None
+            )
+            by_name = resolve_source_alias("passmark", source_name)
+            if by_id and by_name and int(by_id["canonical_id"]) != int(by_name["canonical_id"]):
+                raise ValueError(
+                    f"PassMark name and record ID resolve to different CPUs: {source_name}"
+                )
+            if by_name and by_name["source_record_id"] not in (None, source_record_id):
+                raise ValueError(
+                    f"PassMark name is already assigned to a different record ID: {source_name}"
+                )
+            if by_id:
+                record["name"] = by_id["canonical_name"]
+            elif by_name:
+                record["name"] = by_name["canonical_name"]
+            normalized.append(CPURecord.from_mapping(record).to_mapping())
+            alias_metadata.append((
+                source_name, source_record_id, source_url, bool(by_id)
+            ))
+
         upsert_many(normalized)
+        for record, (source_name, source_record_id, source_url, id_already_registered) in zip(
+            normalized, alias_metadata
+        ):
+            cpu = get_cpu_by_name(record["name"])
+            if cpu is None:
+                raise RuntimeError(f"Updated PassMark CPU could not be read back: {record['name']}")
+            # Keep a renamed historical alias as the single owner of the ID.
+            # The current display name is also retained as an alias, without
+            # violating the source+record-ID uniqueness constraint.
+            add_source_alias(
+                int(cpu["id"]), "passmark", source_name,
+                source_record_id=(
+                    source_record_id if source_record_id and not id_already_registered
+                    else None
+                ),
+                source_url=source_url,
+            )
         saved = len(records)
         if not fast:
             last_checkpoint = records[-1]["name"]
@@ -255,7 +303,10 @@ def run_update(
         if fast:
             for item in cpu_list:
                 token.raise_if_cancelled()
-                records.append(_record_without_specs(item))
+                record = _record_without_specs(item)
+                record["_passmark_source_record_id"] = item.get("source_record_id")
+                record["_passmark_source_name"] = item["name"]
+                records.append(record)
                 processed += 1
                 succeeded += 1
                 _emit(event_handler, UpdateProgress(
@@ -289,6 +340,8 @@ def run_update(
                 not_found += 1
                 status = "not_found"
 
+            record["_passmark_source_record_id"] = item.get("source_record_id")
+            record["_passmark_source_name"] = item["name"]
             records.append(record)
             processed += 1
             _emit(event_handler, UpdateProgress(
