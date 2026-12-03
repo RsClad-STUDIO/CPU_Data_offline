@@ -1,24 +1,23 @@
 """UI-independent CPU update use case with progress events and cancellation."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import datetime
 import hashlib
 import json
 import threading
 import time
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
+from ..config import SETTINGS
+from ..domain.cpu import CPURecord
 from ..infrastructure.database import (
     init_db, upsert_many, set_meta, get_meta, count_cpus,
     get_cpu_by_name, add_source_alias, resolve_source_alias,
     resolve_source_alias_by_record_id,
 )
-from ..infrastructure.http import get as _get, HEADERS, SESSION
-from ..infrastructure.sources import passmark, nanoreview
-from ..infrastructure.sources.errors import DataSourceError, DataSourceParseError
-from ..config import SETTINGS
-from ..domain.cpu import CPURecord
+from ..infrastructure.http import get as _get
+from ..infrastructure.sources import nanoreview, passmark
 
 
 BATCH_SIZE = SETTINGS.update_batch_size
