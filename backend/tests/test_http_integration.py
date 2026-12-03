@@ -78,9 +78,11 @@ class HTTPTransportIntegrationTests(unittest.TestCase):
     def test_get_preserves_http_status_errors(self):
         session = self._session()
         try:
-            with patch.object(http, "SESSION", session):
-                with self.assertRaises(requests.HTTPError) as caught:
-                    http.get(f"{self.base_url}/not-found")
+            with (
+                patch.object(http, "SESSION", session),
+                self.assertRaises(requests.HTTPError) as caught,
+            ):
+                http.get(f"{self.base_url}/not-found")
             self.assertEqual(caught.exception.response.status_code, 404)
         finally:
             session.close()
