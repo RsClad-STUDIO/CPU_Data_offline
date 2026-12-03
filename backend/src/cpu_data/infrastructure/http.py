@@ -3,8 +3,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from .sources.errors import DataSourceError
 from ..config import SETTINGS
+from .sources.errors import DataSourceError
 
 HEADERS = {
     "User-Agent": "CPU_Data_offline/1.0 (+https://github.com/RsClad-STUDIO/CPU_Data_offline)",
