@@ -293,7 +293,7 @@ def apply_passmark_csv_enrichment(
             backup_path=None,
         )
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")  # noqa: UP017 - retain Python 3.10 compatibility
     backup_path = db_path.with_name(
         f"{db_path.name}.pre-passmark-csv-{timestamp}.bak"
     )
@@ -330,7 +330,7 @@ def apply_passmark_csv_enrichment(
             assignments = [f'"{field}" = ?' for field in fields]
             values = list(fields.values())
             assignments.append('"updated_at" = ?')
-            values.extend((datetime.now(timezone.utc).isoformat(), cpu_id))
+            values.extend((datetime.now(timezone.utc).isoformat(), cpu_id))  # noqa: UP017 - retain Python 3.10 compatibility
             connection.execute(
                 f'UPDATE cpus SET {", ".join(assignments)} WHERE id = ?',
                 values,
