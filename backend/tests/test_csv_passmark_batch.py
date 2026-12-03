@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from cpu_data.infrastructure import database
 from cpu_data.infrastructure.importers.csv_mapper import preview_csv
-from tools.csv_passmark_batch import match_passmark_scores, run_batch, _write_report
+from tools.csv_passmark_batch import _write_report, match_passmark_scores, run_batch
 
 
 class CSVPassMarkBatchTests(unittest.TestCase):
