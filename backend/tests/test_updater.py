@@ -16,7 +16,7 @@ PASSMARK_HTML = """
 <html><body>
 <table id="cputable">
   <tr><th>CPU Name</th><th>CPU Mark</th></tr>
-  <tr><td><a href="/cpu.php?cpu=AMD+Ryzen+9+7950X">AMD Ryzen 9 7950X</a></td><td>62,116</td></tr>
+  <tr><td><a href="/cpu.php?cpu=AMD+Ryzen+9+7950X&id=12345">AMD Ryzen 9 7950X</a></td><td>62,116</td></tr>
   <tr><td><a href="/cpu.php?cpu=Intel+Core+i7-13700K">Intel Core i7-13700K</a></td><td>45,646</td></tr>
   <tr><td><a href="/cpu.php?cpu=Unknown">Unknown CPU</a></td><td>NA</td></tr>
 </table>
@@ -54,8 +54,10 @@ class UpdaterParserTests(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[0]["name"], "AMD Ryzen 9 7950X")
         self.assertEqual(rows[0]["passmark_score"], 62116)
-        self.assertEqual(rows[0]["detail_url"], "https://www.cpubenchmark.net/cpu.php?cpu=AMD+Ryzen+9+7950X")
+        self.assertEqual(rows[0]["detail_url"], "https://www.cpubenchmark.net/cpu.php?cpu=AMD+Ryzen+9+7950X&id=12345")
+        self.assertEqual(rows[0]["source_record_id"], "12345")
         self.assertIsNone(rows[2]["passmark_score"])
+        self.assertIsNone(rows[2]["source_record_id"])
 
     def test_passmark_progress_is_written_to_stderr_not_stdout(self):
         stdout = io.StringIO()
@@ -160,6 +162,75 @@ class UpdaterParserTests(unittest.TestCase):
     def test_nanoreview_rejects_unrecognized_html(self):
         with self.assertRaises(updater.DataSourceParseError):
             updater._parse_nanoreview_html("<html><body>maintenance page</body></html>")
+
+    def test_update_resolves_renamed_passmark_record_by_stable_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
+                database.init_db()
+                database.upsert_cpu({
+                    "name": "Canonical CPU Name",
+                    "passmark_score": 100,
+                })
+                canonical = database.get_cpu_by_name("Canonical CPU Name")
+                database.add_source_alias(
+                    int(canonical["id"]),
+                    "passmark",
+                    "Historical PassMark Name",
+                    source_record_id="4162",
+                )
+                items = [{
+                    "name": "Current PassMark Name",
+                    "passmark_score": 777,
+                    "detail_url": "https://www.cpubenchmark.net/cpu.php?id=4162",
+                    "source_record_id": "4162",
+                }]
+                with patch.object(updater, "fetch_cpu_list", return_value=items), \\
+                     patch.object(updater, "BATCH_SIZE", 1):
+                    result = updater.run_update(fast=True)
+
+                self.assertEqual(result.status, "completed")
+                updated = database.get_cpu_by_name("Canonical CPU Name")
+                self.assertEqual(updated["passmark_score"], 777)
+                self.assertIsNone(database.get_cpu_by_name("Current PassMark Name"))
+                by_id = database.resolve_source_alias_by_record_id("passmark", "4162")
+                self.assertEqual(by_id["canonical_name"], "Canonical CPU Name")
+                current_alias = database.resolve_source_alias(
+                    "passmark", "Current PassMark Name"
+                )
+                self.assertEqual(current_alias["canonical_name"], "Canonical CPU Name")
+                self.assertIsNone(current_alias["source_record_id"])
+
+    def test_update_rejects_name_alias_conflicting_with_different_record_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
+                database.init_db()
+                database.upsert_cpu({
+                    "name": "Same CPU Name",
+                    "passmark_score": 100,
+                })
+                canonical = database.get_cpu_by_name("Same CPU Name")
+                database.add_source_alias(
+                    int(canonical["id"]),
+                    "passmark",
+                    "Same CPU Name",
+                    source_record_id="111",
+                )
+                items = [{
+                    "name": "Same CPU Name",
+                    "passmark_score": 999,
+                    "detail_url": "https://www.cpubenchmark.net/cpu.php?id=222",
+                    "source_record_id": "222",
+                }]
+                with patch.object(updater, "fetch_cpu_list", return_value=items), \\
+                     patch.object(updater, "BATCH_SIZE", 1):
+                    with self.assertRaisesRegex(ValueError, "different record ID"):
+                        updater.run_update(fast=True)
+
+                unchanged = database.get_cpu_by_name("Same CPU Name")
+                self.assertEqual(unchanged["passmark_score"], 100)
+                self.assertIsNone(
+                    database.resolve_source_alias_by_record_id("passmark", "222")
+                )
 
     def test_passmark_network_error_propagates(self):
         with patch.object(updater, "_get", side_effect=requests.ConnectionError("offline")):
