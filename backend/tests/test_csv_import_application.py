@@ -61,6 +61,34 @@ class CSVImportApplicationTests(unittest.TestCase):
                 ).hexdigest(),
             )
 
+
+    def test_source_alias_preview_resolves_only_in_requested_namespace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "cpu.db"
+            with patch.object(database, "DB_PATH", db_path):
+                database.init_db()
+                database.upsert_cpu({"name": "Canonical CPU", "processor_type": "soc"})
+                cpu_id = database.get_cpu_by_name("Canonical CPU")["id"]
+                database.add_source_alias(cpu_id, "vendor-a", "Vendor CPU Model")
+                before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+                preview = preview_csv_import(
+                    b"CPU Name,Brand\\nVendor CPU Model,Vendor\\n",
+                    source_name="Vendor-A",
+                )
+                wrong_source = preview_csv_import(
+                    b"CPU Name,Brand\\nVendor CPU Model,Vendor\\n",
+                    source_name="vendor-b",
+                )
+
+                after = hashlib.sha256(db_path.read_bytes()).hexdigest()
+            self.assertEqual(before, after)
+            self.assertEqual(preview.rows[0].status, "update")
+            self.assertEqual(preview.rows[0].record.name, "Canonical CPU")
+            self.assertEqual(preview.rows[0].matched_by, "source_alias")
+            self.assertEqual(preview.rows[0].source_alias, "Vendor CPU Model")
+            self.assertEqual(wrong_source.rows[0].status, "new")
+
     def test_missing_database_is_not_created(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "missing.db"

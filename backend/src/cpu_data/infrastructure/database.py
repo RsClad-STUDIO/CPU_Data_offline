@@ -10,19 +10,20 @@ import tempfile
 
 from ..config import SETTINGS
 from ..domain.identity import normalize_cpu_name
+from ..domain.cpu import PROCESSOR_TYPES
 
 PROJECT_ROOT = os.fspath(SETTINGS.project_root)
 DB_PATH = SETTINGS.db_path
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 CPU_COLUMNS = (
     "name", "brand", "family", "cores", "threads", "base_clock",
     "boost_clock", "tdp", "socket", "process", "memory_support",
-    "igpu", "passmark_score", "source_url", "updated_at",
+    "igpu", "passmark_score", "source_url", "processor_type", "updated_at",
 )
 INSERT_COLUMNS = (
     "name", "name_key", "brand", "family", "cores", "threads",
     "base_clock", "boost_clock", "tdp", "socket", "process",
-    "memory_support", "igpu", "passmark_score", "source_url", "updated_at",
+    "memory_support", "igpu", "passmark_score", "source_url", "processor_type", "updated_at",
 )
 
 
@@ -81,9 +82,35 @@ def _create_archive(conn):
             name TEXT NOT NULL, name_key TEXT, brand TEXT, family TEXT,
             cores TEXT, threads TEXT, base_clock TEXT, boost_clock TEXT,
             tdp TEXT, socket TEXT, process TEXT, memory_support TEXT,
-            igpu TEXT, passmark_score INTEGER, source_url TEXT, updated_at TEXT
+            igpu TEXT, passmark_score INTEGER, source_url TEXT,
+            processor_type TEXT NOT NULL DEFAULT 'unknown'
+                CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown')),
+            updated_at TEXT
         )
     """)
+    if "processor_type" not in _columns(conn, "cpus_duplicate_archive"):
+        conn.execute(
+            "ALTER TABLE cpus_duplicate_archive ADD COLUMN processor_type TEXT NOT NULL DEFAULT 'unknown' "
+            "CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown'))"
+        )
+
+
+def _create_source_aliases(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS cpu_source_aliases (
+            alias_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cpu_id INTEGER NOT NULL REFERENCES cpus(id) ON DELETE CASCADE,
+            source TEXT NOT NULL, source_name TEXT NOT NULL, source_name_key TEXT NOT NULL,
+            source_record_id TEXT, source_url TEXT,
+            first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL,
+            UNIQUE(source, source_name_key)
+        )
+    """)
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_cpu_source_alias_record "
+        "ON cpu_source_aliases(source, source_record_id) WHERE source_record_id IS NOT NULL"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_cpu_source_alias_cpu ON cpu_source_aliases(cpu_id)")
 
 
 def _timestamp_key(value):
@@ -115,6 +142,8 @@ def _merge(rows):
     if scored:
         newest = max(scored, key=lambda r: (_timestamp_key(r["updated_at"]), -int(r["id"])))
         merged["passmark_score"] = newest["passmark_score"]
+    known_types = {r["processor_type"] for r in rows if r["processor_type"] != "unknown"}
+    merged["processor_type"] = next(iter(known_types)) if len(known_types) == 1 else "unknown"
     dates = [r["updated_at"] for r in rows if r["updated_at"]]
     if dates:
         merged["updated_at"] = max(dates, key=_timestamp_key)
@@ -148,7 +177,7 @@ def _migrate_name_key(conn):
     archive_columns = (
         "original_id", "archived_at", "name", "name_key", "brand", "family",
         "cores", "threads", "base_clock", "boost_clock", "tdp", "socket",
-        "process", "memory_support", "igpu", "passmark_score", "source_url", "updated_at",
+        "process", "memory_support", "igpu", "passmark_score", "source_url", "processor_type", "updated_at",
     )
     archive_sql = (
         f"INSERT INTO cpus_duplicate_archive ({', '.join(archive_columns)}) "
@@ -170,7 +199,7 @@ def _migrate_name_key(conn):
                 row["family"], row["cores"], row["threads"], row["base_clock"],
                 row["boost_clock"], row["tdp"], row["socket"], row["process"],
                 row["memory_support"], row["igpu"], row["passmark_score"],
-                row["source_url"], row["updated_at"],
+                row["source_url"], row["processor_type"], row["updated_at"],
             ))
             conn.execute("DELETE FROM cpus WHERE id = ?", (row["id"],))
         conn.execute(
@@ -276,6 +305,7 @@ def verify_database() -> tuple[bool, str]:
                 "igpu": "TEXT",
                 "passmark_score": "INTEGER",
                 "source_url": "TEXT",
+                "processor_type": "TEXT",
                 "updated_at": "TEXT",
             }
             if not set(expected_cpu_types).issubset(cpu_info):
@@ -283,7 +313,44 @@ def verify_database() -> tuple[bool, str]:
             for column, expected_type in expected_cpu_types.items():
                 if str(cpu_info[column]["type"]).upper() != expected_type:
                     return False, "schema_invalid"
-            if cpu_info["id"]["pk"] != 1 or cpu_info["name"]["notnull"] != 1:
+            if (
+                cpu_info["id"]["pk"] != 1
+                or cpu_info["name"]["notnull"] != 1
+                or cpu_info["processor_type"]["notnull"] != 1
+                or cpu_info["processor_type"]["dflt_value"] != "'unknown'"
+            ):
+                return False, "schema_invalid"
+
+            type_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='cpus'").fetchone()[0]
+            if not all(value in type_sql for value in ("'cpu'", "'soc'", "'apu'", "'accelerator'", "'unknown'")):
+                return False, "schema_invalid"
+            if "cpu_source_aliases" not in tables:
+                return False, "schema_invalid"
+            alias_info = {row["name"]: row for row in conn.execute("PRAGMA table_info(cpu_source_aliases)")}
+            if not {"alias_id", "cpu_id", "source", "source_name", "source_name_key", "source_record_id", "source_url", "first_seen_at", "last_seen_at"}.issubset(alias_info):
+                return False, "schema_invalid"
+            if not any(row["from"] == "cpu_id" and row["table"] == "cpus" and row["on_delete"].upper() == "CASCADE" for row in conn.execute("PRAGMA foreign_key_list(cpu_source_aliases)")):
+                return False, "schema_invalid"
+            alias_unique = False
+            alias_record_unique = False
+            for index in conn.execute("PRAGMA index_list('cpu_source_aliases')"):
+                if not index["unique"]:
+                    continue
+                escaped = str(index["name"]).replace('"', '""')
+                indexed = [
+                    row["name"] for row in conn.execute(f'PRAGMA index_info("{escaped}")')
+                ]
+                if indexed == ["source", "source_name_key"]:
+                    alias_unique = True
+                if indexed == ["source", "source_record_id"] and index["partial"]:
+                    alias_record_unique = True
+            if not alias_unique or not alias_record_unique:
+                return False, "schema_invalid"
+            invalid_types = conn.execute(
+                "SELECT 1 FROM cpus WHERE processor_type NOT IN "
+                "('cpu', 'soc', 'apu', 'accelerator', 'unknown') LIMIT 1"
+            ).fetchone()
+            if invalid_types:
                 return False, "schema_invalid"
 
             meta_info = {
@@ -374,7 +441,7 @@ def _backup_before_schema_upgrade():
         return None
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    destination = path.with_name(f"{path.name}.pre-v2-{timestamp}.bak")
+    destination = path.with_name(f"{path.name}.pre-v3-{timestamp}.bak")
     return backup_database(destination)
 
 
@@ -382,6 +449,7 @@ def init_db():
     """Create tables and apply an idempotent, data-preserving migration."""
     migration_backup = _backup_before_schema_upgrade()
     with _connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS cpus (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
@@ -389,11 +457,16 @@ def init_db():
                 base_clock TEXT, boost_clock TEXT, tdp TEXT, socket TEXT,
                 process TEXT, memory_support TEXT, igpu TEXT,
                 passmark_score INTEGER, source_url TEXT,
+                processor_type TEXT NOT NULL DEFAULT 'unknown' CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown')),
                 updated_at TEXT DEFAULT (datetime('now'))
             )
         """)
         conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_name ON cpus(name)")
+        if "processor_type" not in _columns(conn, "cpus"):
+            conn.execute("ALTER TABLE cpus ADD COLUMN processor_type TEXT NOT NULL DEFAULT 'unknown' CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown'))")
+        _create_archive(conn)
+        _create_source_aliases(conn)
         _migrate_name_key(conn)
         conn.execute(
             "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
@@ -408,20 +481,30 @@ def init_db():
             )
 
 
-def search_cpus(query: str, limit: int = 20):
+def search_cpus(query: str, limit: int = 20, processor_type: str | None = None):
     if not isinstance(query, str):
         raise TypeError("query must be a string")
     if not isinstance(limit, int) or limit < 1:
         raise ValueError("limit must be a positive integer")
+    if processor_type is not None and processor_type not in PROCESSOR_TYPES:
+        raise ValueError("Unsupported processor_type")
     escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     with _readonly_connection() as conn:
-        return conn.execute("""
+        sql = """
             SELECT * FROM cpus
             WHERE name LIKE ? ESCAPE '\\'
+        """
+        params = [f"%{escaped}%"]
+        if processor_type is not None:
+            sql += " AND processor_type = ?"
+            params.append(processor_type)
+        sql += """
             ORDER BY CASE WHEN name LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END,
                      passmark_score IS NULL ASC, passmark_score DESC
             LIMIT ?
-        """, (f"%{escaped}%", f"{escaped}%", limit)).fetchall()
+        """
+        params.extend((f"{escaped}%", limit))
+        return conn.execute(sql, params).fetchall()
 
 
 def get_cpu_by_name(name: str):
@@ -461,15 +544,26 @@ def _prepare(data):
     record = {c: data.get(c) for c in INSERT_COLUMNS}
     record["name"] = name.strip() if isinstance(name, str) else name
     record["name_key"] = normalize_cpu_name(name)
+    processor_type = data.get("processor_type")
+    if processor_type is not None:
+        if not isinstance(processor_type, str) or processor_type.strip().casefold() not in PROCESSOR_TYPES:
+            raise ValueError("Unsupported processor_type")
+        record["processor_type"] = processor_type.strip().casefold()
+    else:
+        record["processor_type"] = None
     record["updated_at"] = datetime.now(timezone.utc).isoformat()
     return record
 
 
 def _upsert_sql():
     cols = ", ".join(INSERT_COLUMNS)
-    values = ", ".join(f":{c}" for c in INSERT_COLUMNS)
+    values = ", ".join(
+        "COALESCE(:processor_type, 'unknown')" if c == "processor_type" else f":{c}"
+        for c in INSERT_COLUMNS
+    )
     updates = [
-        f"{c} = COALESCE(excluded.{c}, cpus.{c})"
+        ("processor_type = CASE WHEN :processor_type IS NULL THEN cpus.processor_type ELSE excluded.processor_type END")
+        if c == "processor_type" else f"{c} = COALESCE(excluded.{c}, cpus.{c})"
         for c in INSERT_COLUMNS if c not in ("name_key", "updated_at")
     ]
     updates.append("updated_at = excluded.updated_at")
@@ -487,6 +581,71 @@ def upsert_many(records: list):
     prepared = [_prepare(record) for record in records]
     with _connection() as conn:
         conn.executemany(_upsert_sql(), prepared)
+
+
+def _normalize_source(source: str) -> str:
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("source must be a non-empty string")
+    return source.strip().casefold()
+
+
+def add_source_alias(
+    cpu_id: int, source: str, source_name: str, *,
+    source_record_id: str | None = None, source_url: str | None = None,
+) -> int:
+    """Add or refresh an exact source alias; never silently reassign it."""
+    if isinstance(cpu_id, bool) or not isinstance(cpu_id, int) or cpu_id < 1:
+        raise ValueError("cpu_id must be a positive integer")
+    namespace = _normalize_source(source)
+    if not isinstance(source_name, str) or not source_name.strip():
+        raise ValueError("source_name must be a non-empty string")
+    key = normalize_cpu_name(source_name)
+    now = datetime.now(timezone.utc).isoformat()
+    with _connection() as conn:
+        if conn.execute("SELECT 1 FROM cpus WHERE id = ?", (cpu_id,)).fetchone() is None:
+            raise ValueError("CPU record does not exist")
+        existing = conn.execute(
+            "SELECT alias_id, cpu_id FROM cpu_source_aliases WHERE source = ? AND source_name_key = ?",
+            (namespace, key),
+        ).fetchone()
+        if existing is not None and int(existing["cpu_id"]) != cpu_id:
+            raise ValueError("Source alias is already assigned to another CPU")
+        if existing is not None:
+            conn.execute(
+                "UPDATE cpu_source_aliases SET source_name = ?, "
+                "source_record_id = COALESCE(?, source_record_id), "
+                "source_url = COALESCE(?, source_url), last_seen_at = ? WHERE alias_id = ?",
+                (source_name, source_record_id, source_url, now, existing["alias_id"]),
+            )
+            return int(existing["alias_id"])
+        cursor = conn.execute(
+            "INSERT INTO cpu_source_aliases "
+            "(cpu_id, source, source_name, source_name_key, source_record_id, source_url, first_seen_at, last_seen_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (cpu_id, namespace, source_name, key, source_record_id, source_url, now, now),
+        )
+        return int(cursor.lastrowid)
+
+
+def resolve_source_alias(source: str, source_name: str):
+    """Resolve one exact alias within a source namespace, or return None."""
+    namespace = _normalize_source(source)
+    key = normalize_cpu_name(source_name)
+    with _readonly_connection() as conn:
+        return conn.execute(
+            "SELECT a.*, c.name AS canonical_name, c.id AS canonical_id "
+            "FROM cpu_source_aliases a JOIN cpus c ON c.id = a.cpu_id "
+            "WHERE a.source = ? AND a.source_name_key = ?",
+            (namespace, key),
+        ).fetchone()
+
+
+def list_source_aliases(cpu_id: int):
+    with _readonly_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM cpu_source_aliases WHERE cpu_id = ? ORDER BY source, source_name_key",
+            (cpu_id,),
+        ).fetchall()
 
 
 def set_meta(key: str, value: str):

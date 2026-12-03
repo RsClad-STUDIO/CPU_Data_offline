@@ -33,6 +33,8 @@ class CSVPreviewRow:
     errors: tuple[str, ...] = ()
     clear_fields: tuple[str, ...] = ()
     expected_existing_sha256: str | None = None
+    matched_by: str | None = None
+    source_alias: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +79,7 @@ _FIELD_ALIASES = {
     # Deliberately excludes generic "score", "rating", and single-thread scores.
     "passmark_score": ("passmark score", "passmark cpu mark", "cpu mark"),
     "source_url": ("source url", "detail url", "url", "source"),
+    "processor_type": ("processor type", "product type", "種別", "製品種別"),
 }
 _VALID_FIELDS = frozenset(CPURecord.__dataclass_fields__)
 
@@ -144,6 +147,8 @@ def _build_record(
     ))
     if "name" in clear_fields:
         raise ValueError("CPU name cannot be explicitly cleared")
+    if "processor_type" in clear_fields:
+        raise ValueError("Processor type cannot be cleared; use unknown instead")
 
     # An escaped marker is data, not an instruction to clear the field.
     for header, target in resolved.items():
@@ -172,6 +177,7 @@ def preview_csv(
     source: str | Path | bytes | bytearray,
     *,
     existing_records: Iterable[Mapping[str, Any]] = (),
+    existing_aliases: Iterable[Mapping[str, Any]] = (),
     encoding: str | None = None,
     delimiter: str = ",",
     column_mapping: Mapping[str, str] | None = None,
@@ -189,10 +195,17 @@ def preview_csv(
     resolved, unknown_columns = _resolve_columns(document.headers, column_mapping)
 
     prepared: list[
-        tuple[int, CPURecord | None, dict[str, str | None], tuple[str, ...], tuple[str, ...]]
+        tuple[int, CPURecord | None, dict[str, str | None], tuple[str, ...], tuple[str, ...], str | None, str | None]
     ] = []
     imported_keys: Counter[str] = Counter()
     existing_by_key: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    alias_by_key: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    if source_name:
+        for alias in existing_aliases:
+            alias_name = alias.get('source_name')
+            canonical = alias.get('canonical_record')
+            if isinstance(alias_name, str) and isinstance(canonical, Mapping):
+                alias_by_key[normalize_cpu_name(alias_name)].append(alias)
 
     for existing in existing_records:
         if isinstance(existing, Mapping):
@@ -209,13 +222,29 @@ def preview_csv(
         unknown = {key: row.values[key] for key in unknown_columns}
         try:
             record, clear_fields = _build_record(row.values, resolved)
+            original_name = record.name
+            direct = existing_by_key.get(normalize_cpu_name(original_name), [])
+            alias_matches = alias_by_key.get(normalize_cpu_name(original_name), []) if source_name else []
+            matched_by = None
+            if not direct and len(alias_matches) == 1:
+                canonical = alias_matches[0]['canonical_record']
+                record_values = {
+                    **dict(canonical), **record.to_mapping(), 'name': canonical['name']
+                }
+                if record_values.get("processor_type") is None:
+                    record_values["processor_type"] = canonical.get("processor_type")
+                record = CPURecord.from_mapping(record_values)
+                matched_by = 'source_alias'
             imported_keys[normalize_cpu_name(record.name)] += 1
-            prepared.append((row.row_number, record, unknown, (), clear_fields))
+            prepared.append((
+                row.row_number, record, unknown, (), clear_fields,
+                matched_by, original_name if matched_by else None,
+            ))
         except (TypeError, ValueError) as error:
-            prepared.append((row.row_number, None, unknown, (str(error),), ()))
+            prepared.append((row.row_number, None, unknown, (str(error),), (), None, None))
 
     preview_rows: list[CSVPreviewRow] = []
-    for row_number, record, unknown, errors, clear_fields in prepared:
+    for row_number, record, unknown, errors, clear_fields, matched_by, source_alias in prepared:
         if record is None:
             status = "error"
         else:
@@ -223,6 +252,9 @@ def preview_csv(
             if imported_keys[key] > 1:
                 status = "ambiguous"
                 errors = ("Duplicate normalized CPU name in the CSV input",)
+            elif source_alias and len(alias_by_key.get(normalize_cpu_name(source_alias), [])) > 1:
+                status = "ambiguous"
+                errors = ("Multiple source aliases resolve to different canonical CPUs",)
             elif len(existing_by_key[key]) > 1:
                 status = "ambiguous"
                 errors = ("Multiple existing records have the same normalized CPU name",)
@@ -237,6 +269,8 @@ def preview_csv(
             unknown_fields=unknown,
             errors=errors,
             clear_fields=clear_fields,
+            matched_by=matched_by,
+            source_alias=source_alias,
         ))
 
     return CSVPreview(

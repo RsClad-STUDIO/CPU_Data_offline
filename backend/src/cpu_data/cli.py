@@ -29,6 +29,7 @@ except ImportError:
 
 FIELD_LABELS = [
     ("brand", "メーカー"),
+    ("processor_type", "製品種別"),
     ("family", "ファミリー"),
     ("cores", "コア数"),
     ("threads", "スレッド数"),
@@ -50,7 +51,10 @@ def _fmt_score(score):
 def print_cpu_detail_rich(row):
     lines = []
     for field, label in FIELD_LABELS:
-        value = row[field]
+        try:
+            value = row[field]
+        except (KeyError, IndexError):
+            value = "unknown" if field == "processor_type" else None
         if value is None or value == "":
             value = "―"
         if field == "passmark_score":
@@ -81,13 +85,14 @@ def print_results_rich(rows):
     table.add_column("#", style="dim", width=4)
     table.add_column("CPU名", min_width=30)
     table.add_column("メーカー", width=8)
+    table.add_column("種別", width=12)
     table.add_column("コア", width=6)
     table.add_column("スレッド", width=8)
     table.add_column("TDP", width=8)
     table.add_column("Passmark", justify="right", width=10)
     for index, row in enumerate(rows, 1):
         table.add_row(
-            str(index), row["name"], row["brand"] or "―",
+            str(index), row["name"], row["brand"] or "―", (row["processor_type"] if "processor_type" in row.keys() else "unknown") or "unknown",
             row["cores"] or "―", row["threads"] or "―",
             row["tdp"] or "―", _fmt_score(row["passmark_score"]),
         )
@@ -95,12 +100,12 @@ def print_results_rich(rows):
 
 
 def print_results_plain(rows):
-    print(f"\n{'#':<4} {'CPU名':<40} {'メーカー':<8} {'コア':<6} {'Passmark':>10}")
+    print(f"\n{'#':<4} {'CPU名':<40} {'メーカー':<8} {'種別':<12} {'コア':<6} {'Passmark':>10}")
     print("─" * 72)
     for index, row in enumerate(rows, 1):
         print(
             f"{index:<4} {row['name']:<40} {(row['brand'] or '―'):<8} "
-            f"{(row['cores'] or '―'):<6} {_fmt_score(row['passmark_score']):>10}"
+            f"{(row['processor_type'] or 'unknown'):<12} {(row['cores'] or '―'):<6} {_fmt_score(row['passmark_score']):>10}"
         )
     print()
 
@@ -275,12 +280,12 @@ def _database_required(command, output_format):
     return 1
 
 
-def _run_search(query, limit, output_format):
+def _run_search(query, limit, output_format, processor_type=None):
     missing = _database_required("search", output_format)
     if missing is not None:
         return missing
     try:
-        rows = queries.search_cpus(query, limit=limit)
+        rows = (queries.search_cpus(query, limit=limit) if processor_type is None else queries.search_cpus(query, limit=limit, processor_type=processor_type))
     except (TypeError, ValueError) as error:
         return _json_output("search", False, error={"code": "invalid_query", "message": str(error)}, exit_code=2) if output_format == "json" else (print_error(str(error)) or 2)
     except sqlite3.DatabaseError as error:
@@ -365,6 +370,8 @@ def _csv_preview_payload(preview):
                 "unknown_fields": dict(row.unknown_fields),
                 "errors": list(row.errors),
                 "clear_fields": list(row.clear_fields),
+                "matched_by": row.matched_by,
+                "source_alias": row.source_alias,
             }
             for row in preview.rows
         ],
@@ -560,6 +567,7 @@ def main(argv=None):
     parser.add_argument("--db-location", help="DB保存先ディレクトリ。CPU_DATA_HOMEが優先されます")
     parser.add_argument("--mode", choices=("fast", "full"), help="updateコマンドの更新モード")
     parser.add_argument("--limit", type=int, default=20, help="searchの最大表示件数")
+    parser.add_argument("--type", dest="processor_type", choices=("cpu", "soc", "apu", "accelerator", "unknown"), help="製品種別で絞り込み")
     parser.add_argument("--format", choices=("text", "json"), default="text", help="出力形式")
     parser.add_argument("--encoding", help="CSV文字コードを明示指定")
     parser.add_argument("--delimiter", default=",", help="CSV区切り文字（既定: ,）")
@@ -594,6 +602,8 @@ def main(argv=None):
         parser.error("csv previewにはCSVファイルのパスが必要です")
     if args.query == "csv" and args.delimiter not in (",", "\\t", ";"):
         parser.error("--delimiter は , / \\t / ; のいずれかを指定してください")
+    if args.query != "search" and args.processor_type is not None:
+        parser.error("--type は search コマンド専用です")
     if args.query != "csv" and any((
         args.encoding, args.source_name, args.retrieved_at, args.profile,
         args.csv_mappings, args.delimiter != ",",
@@ -627,7 +637,7 @@ def main(argv=None):
         return 1
 
     if args.query == "search":
-        return _run_search(args.target, args.limit, args.format)
+        return _run_search(args.target, args.limit, args.format, args.processor_type)
     if args.query == "show":
         return _run_show(args.target, args.format)
     if args.query == "stats":

@@ -58,10 +58,33 @@ def preview_csv_import(
         existing_records = connection.execute(
             "SELECT " + ", ".join(selected_columns) + " FROM cpus ORDER BY id"
         ).fetchall()
+        existing_aliases = []
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if source_name and "cpu_source_aliases" in tables:
+            existing_aliases = [
+                {
+                    "source_name": alias["source_name"],
+                    "canonical_record": {
+                        key: alias[key] for key in alias.keys()
+                        if key != "source_name"
+                    },
+                }
+                for alias in connection.execute(
+                    "SELECT a.source_name, c.* FROM cpu_source_aliases a "
+                    "JOIN cpus c ON c.id = a.cpu_id WHERE a.source = ? "
+                    "ORDER BY a.alias_id",
+                    (source_name.strip().casefold(),),
+                ).fetchall()
+            ]
 
     preview = preview_csv(
         source,
         existing_records=existing_records,
+        existing_aliases=existing_aliases,
         encoding=encoding,
         delimiter=delimiter,
         column_mapping=column_mapping,

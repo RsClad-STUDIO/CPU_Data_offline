@@ -22,7 +22,7 @@ from cpu_data.domain.identity import normalize_cpu_name
 from cpu_data.infrastructure import database
 from cpu_data.infrastructure.importers.csv_mapper import CSVPreview
 
-_CLEARABLE_FIELDS = frozenset(_IMPORT_FIELDS) - {"name"}
+_CLEARABLE_FIELDS = frozenset(_IMPORT_FIELDS) - {"name", "processor_type"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,7 +159,12 @@ def _validate_import_schema(connection: sqlite3.Connection) -> None:
     for column, expected_type in expected_cpu_types.items():
         if str(cpu_info[column]["type"]).upper() != expected_type:
             raise sqlite3.DatabaseError("Import target CPU schema has incompatible column types")
-    if cpu_info["id"]["pk"] != 1 or cpu_info["name"]["notnull"] != 1:
+    if (
+        cpu_info["id"]["pk"] != 1
+        or cpu_info["name"]["notnull"] != 1
+        or cpu_info["processor_type"]["notnull"] != 1
+        or cpu_info["processor_type"]["dflt_value"] != "'unknown'"
+    ):
         raise sqlite3.DatabaseError("Import target CPU schema has incompatible key constraints")
 
     meta_info = {
@@ -270,6 +275,8 @@ def apply_csv_import(
                         f"CSV preview is stale; CPU already exists: {record.name}"
                     )
                 columns = ("name_key", *_IMPORT_FIELDS, "updated_at")
+                if values.get("processor_type") is None:
+                    values["processor_type"] = "unknown"
                 now = datetime.now(timezone.utc).isoformat()
                 placeholders = ", ".join("?" for _ in columns)
                 connection.execute(

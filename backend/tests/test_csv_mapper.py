@@ -21,6 +21,20 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(row.record.threads, "24")
         self.assertEqual(row.record.passmark_score, 45646)
 
+
+    def test_maps_processor_type_headers_and_normalizes_case(self):
+        preview = preview_csv(b"CPU Name,Product Type\\nExample SoC,SOC\\n")
+        self.assertEqual(preview.rows[0].status, "new")
+        self.assertEqual(preview.rows[0].record.processor_type, "soc")
+
+    def test_rejects_invalid_processor_type(self):
+        preview = preview_csv(b"CPU Name,Processor Type\\nExample CPU,system\\n")
+        self.assertEqual(preview.rows[0].status, "error")
+
+    def test_rejects_clear_marker_for_processor_type(self):
+        preview = preview_csv(b"CPU Name,Processor Type\\nExample CPU,__CLEAR__\\n")
+        self.assertEqual(preview.rows[0].status, "error")
+
     def test_generic_score_is_not_assigned_to_passmark(self):
         preview = preview_csv(b"CPU Name,Score\nIntel Core i7-13700K,45646\n")
         self.assertIsNone(preview.rows[0].record.passmark_score)

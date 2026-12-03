@@ -76,6 +76,65 @@ class DatabaseTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM cpus_duplicate_archive").fetchone()[0], 1)
 
+
+    def test_duplicate_type_conflict_becomes_unknown_and_archives_original(self):
+        db.upsert_cpu({"name": "Duplicate CPU", "processor_type": "cpu"})
+        name_key = "duplicate cpu"
+        with db._connection() as conn:
+            conn.execute("DROP INDEX ux_cpus_name_key")
+            conn.execute(
+                "INSERT INTO cpus(name, name_key, processor_type) VALUES(?, ?, ?)",
+                ("Duplicate CPU", name_key, "soc"),
+            )
+
+        db.init_db()
+        self.assertEqual(db.count_cpus(), 1)
+        self.assertEqual(db.get_cpu_by_name("Duplicate CPU")["processor_type"], "unknown")
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            archived_types = [
+                row[0] for row in conn.execute(
+                    "SELECT processor_type FROM cpus_duplicate_archive"
+                )
+            ]
+        self.assertEqual(len(archived_types), 1)
+        self.assertIn(archived_types[0], {"cpu", "soc"})
+
+    def test_processor_type_defaults_unknown_and_preserves_existing_type(self):
+        db.upsert_cpu({"name": "Example SoC", "processor_type": "soc"})
+        db.upsert_cpu({"name": "Example SoC", "brand": "Example"})
+        row = db.get_cpu_by_name("Example SoC")
+        self.assertEqual(row["processor_type"], "soc")
+        db.upsert_cpu({"name": "New CPU"})
+        self.assertEqual(db.get_cpu_by_name("New CPU")["processor_type"], "unknown")
+
+    def test_processor_type_rejects_invalid_values(self):
+        with self.assertRaises(ValueError):
+            db.upsert_cpu({"name": "Invalid Type", "processor_type": "system"})
+
+    def test_source_alias_is_exact_and_namespaced(self):
+        db.upsert_cpu({"name": "Canonical CPU", "processor_type": "cpu"})
+        cpu_id = db.get_cpu_by_name("Canonical CPU")["id"]
+        alias_id = db.add_source_alias(cpu_id, "Vendor-X", "Vendor Model 1")
+        self.assertGreater(alias_id, 0)
+        self.assertIsNotNone(db.resolve_source_alias("vendor-x", " vendor model 1 "))
+        self.assertIsNone(db.resolve_source_alias("vendor-y", "Vendor Model 1"))
+
+    def test_source_alias_cannot_be_reassigned(self):
+        db.upsert_many([{"name": "CPU A"}, {"name": "CPU B"}])
+        cpu_a = db.get_cpu_by_name("CPU A")["id"]
+        cpu_b = db.get_cpu_by_name("CPU B")["id"]
+        db.add_source_alias(cpu_a, "vendor", "Alias 1")
+        with self.assertRaises(ValueError):
+            db.add_source_alias(cpu_b, "VENDOR", "alias 1")
+
+    def test_source_alias_is_deleted_with_cpu(self):
+        db.upsert_cpu({"name": "CPU with alias"})
+        cpu_id = db.get_cpu_by_name("CPU with alias")["id"]
+        db.add_source_alias(cpu_id, "vendor", "Vendor Alias")
+        with db._connection() as conn:
+            conn.execute("DELETE FROM cpus WHERE id = ?", (cpu_id,))
+        self.assertIsNone(db.resolve_source_alias("vendor", "Vendor Alias"))
+
     def test_metadata_round_trip(self):
         db.set_meta("last_updated", "2026-11-23")
         self.assertEqual(db.get_meta("last_updated"), "2026-11-23")
@@ -140,13 +199,66 @@ class DatabaseTests(unittest.TestCase):
             )
 
         db.init_db()
-        backups = list(self.db_path.parent.glob("cpu.db.pre-v2-*.bak"))
+        backups = list(self.db_path.parent.glob("cpu.db.pre-v3-*.bak"))
         self.assertEqual(len(backups), 1)
         with closing(sqlite3.connect(backups[0])) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM cpus").fetchone()[0], 1)
         self.assertEqual(db.get_meta("last_migration_backup"), str(backups[0].resolve()))
         self.assertEqual(db.count_cpus(), 1)
+        self.assertEqual(db.get_cpu_by_name("Intel Core i5-12400")["processor_type"], "unknown")
 
+
+    def test_schema_v2_migration_preserves_existing_fields_and_marks_unknown(self):
+        self.db_path.unlink()
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("""
+                CREATE TABLE cpus (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+                    name_key TEXT, brand TEXT, family TEXT, cores TEXT, threads TEXT,
+                    base_clock TEXT, boost_clock TEXT, tdp TEXT, socket TEXT,
+                    process TEXT, memory_support TEXT, igpu TEXT,
+                    passmark_score INTEGER, source_url TEXT, updated_at TEXT
+                )
+            """)
+            conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+            conn.execute("INSERT INTO meta(key, value) VALUES('schema_version', '2')")
+            conn.execute(
+                "INSERT INTO cpus(id, name, name_key, brand, cores, threads, passmark_score) "
+                "VALUES(42, 'Legacy CPU', 'legacy cpu', 'Vendor', '8', '16', 12345)"
+            )
+
+        db.init_db()
+        row = db.get_cpu_by_id(42)
+        self.assertEqual(row["name"], "Legacy CPU")
+        self.assertEqual(row["brand"], "Vendor")
+        self.assertEqual(row["cores"], "8")
+        self.assertEqual(row["threads"], "16")
+        self.assertEqual(row["passmark_score"], 12345)
+        self.assertEqual(row["processor_type"], "unknown")
+        self.assertEqual(db.get_meta("schema_version"), "3")
+        self.assertEqual(len(list(self.db_path.parent.glob("cpu.db.pre-v3-*.bak"))), 1)
+
+
+    def test_schema_v2_migration_rolls_back_all_schema_changes_on_failure(self):
+        self.db_path.unlink()
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("CREATE TABLE cpus (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+            conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+            conn.execute("INSERT INTO meta(key, value) VALUES('schema_version', '2')")
+            conn.execute("INSERT INTO cpus(name) VALUES('Rollback CPU')")
+
+        with patch.object(db, "_migrate_name_key", side_effect=RuntimeError("migration failure")):
+            with self.assertRaisesRegex(RuntimeError, "migration failure"):
+                db.init_db()
+
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(cpus)")}
+            self.assertNotIn("processor_type", columns)
+            self.assertEqual(
+                conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0],
+                "2",
+            )
+            self.assertEqual(conn.execute("SELECT name FROM cpus").fetchone()[0], "Rollback CPU")
 
     def test_migration_aborts_when_backup_fails(self):
         self.db_path.unlink()
@@ -174,7 +286,7 @@ class DatabaseTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             conn.execute(
-                "INSERT INTO meta(key, value) VALUES('schema_version', '3')"
+                "INSERT INTO meta(key, value) VALUES('schema_version', '4')"
             )
         with self.assertRaises(RuntimeError):
             db.init_db()

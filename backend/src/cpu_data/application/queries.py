@@ -16,7 +16,7 @@ def _record_dict(row):
     return dict(row) if row is not None else None
 
 
-def search_cpus(query: str, limit: int = 20):
+def search_cpus(query: str, limit: int = 20, processor_type: str | None = None):
     """Search CPU records, preserving the infrastructure layer's ordering."""
     if not isinstance(query, str):
         raise TypeError("query must be a string")
@@ -25,7 +25,7 @@ def search_cpus(query: str, limit: int = 20):
         raise ValueError("query must not be empty")
     return [
         _record_dict(row)
-        for row in database.search_cpus(normalized, limit=limit)
+        for row in database.search_cpus(normalized, limit=limit, processor_type=processor_type)
     ]
 
 

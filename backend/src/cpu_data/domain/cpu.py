@@ -3,6 +3,8 @@ from dataclasses import asdict, dataclass
 from collections.abc import Mapping
 from typing import Any
 
+PROCESSOR_TYPES = frozenset({'cpu', 'soc', 'apu', 'accelerator', 'unknown'})
+
 
 @dataclass(frozen=True, slots=True)
 class CPURecord:
@@ -20,10 +22,19 @@ class CPURecord:
     igpu: str | None = None
     passmark_score: int | None = None
     source_url: str | None = None
+    # None means the source did not specify a product type.
+    processor_type: str | None = None
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("CPU name must be a non-empty string")
+        if self.processor_type is not None:
+            if not isinstance(self.processor_type, str):
+                raise ValueError('Processor type must be a string or None')
+            normalized_type = self.processor_type.strip().casefold()
+            if normalized_type not in PROCESSOR_TYPES:
+                raise ValueError('Unsupported processor type: ' + normalized_type)
+            object.__setattr__(self, 'processor_type', normalized_type)
         if self.passmark_score is not None:
             if isinstance(self.passmark_score, bool) or not isinstance(self.passmark_score, int):
                 raise ValueError("PassMark score must be an integer or None")
@@ -66,6 +77,7 @@ class CPURecord:
         return cls(
             name=name.strip(),
             passmark_score=score,
+            processor_type=values.get("processor_type"),
             **normalized,
         )
 

@@ -67,7 +67,7 @@ cpu-lookup csv preview "./vendor-cpus.csv" --format json
 cpu-lookup csv preview "./vendor-cpus.csv" --map "Processor=name" --map "Maker=brand"
 ```
 
-CSV取り込みは現在、読み取り専用のプレビューまでCLIから利用できます。既存DBとのCPU名照合、行ごとの新規/更新/曖昧/エラー判定、未知列、SHA-256、指定された出所情報を確認できます。文字コード・区切り文字は必要に応じて `--encoding` / `--delimiter` で指定します。適用処理はCLIに公開していません。適用処理は配布対象のApplicationパッケージから除外し、トランザクション挙動の回帰検証コードを `backend/tests/support/` に隔離しています。テスト用ハーネスのパス・リンク検査はベストエフォートの回帰防御であり、本番のセキュリティ境界ではありません。Python標準の `sqlite3.connect(path)` では検証済みOSファイルハンドルとSQLiteが使用するファイルの同一性を直接保証できないため、本番Applyは無効のままです。将来の本番Applyには、ユーザー専用ステージング領域、OS ACL、同一ファイルオブジェクトを保証するネイティブSQLite VFS/ヘルパー、候補DB検証後の安全な公開手順が必須です。詳細は [CSV Apply脅威モデルと設計判断](docs/security/csv-import-apply-threat-model.md) を参照してください。
+製品種別は `cpu` / `soc` / `apu` / `accelerator` / `unknown` で管理します。既存レコードはschema v3移行時にすべて `unknown` とし、名称だけから自動分類しません。ソース固有の名称は `cpu_source_aliases` にソース名前空間付きで保存し、完全一致でのみ照合します。検索は `cpu-lookup search "Snapdragon" --type soc` のように `--type` で絞り込めます。\n\nCSV取り込みは現在、読み取り専用のプレビューまでCLIから利用できます。既存DBとのCPU名照合、行ごとの新規/更新/曖昧/エラー判定、未知列、SHA-256、指定された出所情報を確認できます。文字コード・区切り文字は必要に応じて `--encoding` / `--delimiter` で指定します。適用処理はCLIに公開していません。適用処理は配布対象のApplicationパッケージから除外し、トランザクション挙動の回帰検証コードを `backend/tests/support/` に隔離しています。テスト用ハーネスのパス・リンク検査はベストエフォートの回帰防御であり、本番のセキュリティ境界ではありません。Python標準の `sqlite3.connect(path)` では検証済みOSファイルハンドルとSQLiteが使用するファイルの同一性を直接保証できないため、本番Applyは無効のままです。将来の本番Applyには、ユーザー専用ステージング領域、OS ACL、同一ファイルオブジェクトを保証するネイティブSQLite VFS/ヘルパー、候補DB検証後の安全な公開手順が必須です。詳細は [CSV Apply脅威モデルと設計判断](docs/security/csv-import-apply-threat-model.md) を参照してください。
 
 CSV入力には安全上限があります。ファイルサイズは50 MiB以下、データ行数は100,000行以下、列数は128列以下です。上限を超えるCSVはプレビュー時点で拒否されます。
 
@@ -94,7 +94,7 @@ cpu-data-update --full
 
 環境変数 `CPU_DATA_HOME` を指定すると、そのディレクトリを最優先で使用します。CLIの `--db-location <ディレクトリ>` でも保存先を指定できます。選択した保存先はユーザー設定に記録されます。
 
-既存DBの保存場所・スキーマ移行処理はアプリケーションコード内に維持されています。今回のソースコード再配置ではDBファイルの移動・変換・更新は行いません。
+既存DBの保存場所・スキーマ移行処理はアプリケーションコード内に維持されています。schema v2からv3への初回移行では、移行前に `cpu.db.pre-v3-<UTC timestamp>.bak` を作成し、バックアップ検証に成功した場合のみ移行します。今回のソースコード再配置ではDBファイルの移動・変換・更新は行いません。
 
 ## 環境変数
 
