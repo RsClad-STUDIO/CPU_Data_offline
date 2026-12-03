@@ -161,6 +161,28 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(row.record.passmark_score, 999)
         self.assertEqual(row.record.brand, "AMD")
 
+    def test_non_passmark_source_alias_preserves_canonical_passmark_score(self):
+        preview = preview_csv(
+            b"CPU Name,PassMark Score,Brand\nAlias CPU,999,AMD\n",
+            existing_records=[{
+                "name": "Canonical CPU",
+                "passmark_score": 12345,
+                "processor_type": "cpu",
+            }],
+            existing_aliases=[{
+                "source_name": "Alias CPU",
+                "canonical_record": {
+                    "name": "Canonical CPU",
+                    "passmark_score": 12345,
+                    "processor_type": "cpu",
+                },
+            }],
+            source_name="vendor-a",
+        )
+        row = preview.rows[0]
+        self.assertEqual(row.status, "update")
+        self.assertEqual(row.record.passmark_score, 12345)
+
     def test_classifies_unmatched_cpu_as_new(self):
         preview = preview_csv(
             b"CPU Name\nIntel Core i7-13700K\n",
