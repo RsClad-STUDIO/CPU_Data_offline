@@ -95,7 +95,7 @@ def print_cpu_detail_plain(row):
             value = _display_processor_type(value)
         elif value is None or value == "":
             value = _t("common.not_available")
-        if field == "passmark_score":
+        if field in {"passmark_score", "thread_mark"}:
             value = _fmt_score(row[field])
         print(f"  {label:<14}: {value}")
     print()
