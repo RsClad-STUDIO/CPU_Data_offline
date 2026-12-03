@@ -13,7 +13,15 @@
     "process": "Process",
     "memory_support": "Memory support",
     "igpu": "Integrated GPU",
-    "passmark_score": "PassMark score"
+    "passmark_score": "CPU Mark",
+    "thread_mark": "Thread Mark",
+    "number_of_sockets": "Number of sockets",
+    "price": "Price",
+    "cpu_value": "CPU Value",
+    "thread_value": "Thread Value",
+    "power_perf": "Power performance",
+    "test_date": "Test date",
+    "category": "Category"
   },
   "processor_types": {
     "cpu": "CPU",
