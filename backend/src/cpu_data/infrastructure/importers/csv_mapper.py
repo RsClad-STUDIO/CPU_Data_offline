@@ -77,8 +77,16 @@ _FIELD_ALIASES = {
     "process": ("process", "process node", "lithography", "製造プロセス"),
     "memory_support": ("memory support", "memory type", "対応メモリ"),
     "igpu": ("igpu", "integrated graphics", "integrated gpu", "内蔵gpu", "内蔵グラフィックス"),
-    # Deliberately excludes generic "score", "rating", and single-thread scores.
+    # CPU Mark and Thread Mark are distinct PassMark benchmark metrics.
     "passmark_score": ("passmark score", "passmark cpu mark", "cpu mark"),
+    "number_of_sockets": ("number of sockets", "num sockets", "sockets"),
+    "price": ("price",),
+    "cpu_value": ("cpu value",),
+    "thread_mark": ("thread mark",),
+    "thread_value": ("thread value",),
+    "power_perf": ("power perf", "power performance"),
+    "test_date": ("test date",),
+    "category": ("category",),
     "source_url": ("source url", "detail url", "url", "source"),
     "processor_type": ("processor type", "product type", "種別", "製品種別"),
 }
@@ -162,15 +170,16 @@ def _build_record(
     for field in clear_fields:
         mapped[field] = None
 
-    raw_score = mapped.get("passmark_score")
-    if raw_score is not None:
-        normalized_score = raw_score.strip()
-        if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)", normalized_score):
-            raise ValueError(
-                "PassMark score must be a non-negative whole number; "
-                "only valid comma-separated thousands groups are accepted"
-            )
-        mapped["passmark_score"] = int(normalized_score.replace(",", ""))
+    for score_field, label in (("passmark_score", "CPU Mark"), ("thread_mark", "Thread Mark")):
+        raw_score = mapped.get(score_field)
+        if raw_score is not None:
+            normalized_score = raw_score.strip()
+            if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)", normalized_score):
+                raise ValueError(
+                    f"{label} must be a non-negative whole number; "
+                    "only valid comma-separated thousands groups are accepted"
+                )
+            mapped[score_field] = int(normalized_score.replace(",", ""))
     return CPURecord.from_mapping(mapped), clear_fields
 
 
@@ -234,11 +243,6 @@ def preview_csv(
                 record_values = {
                     **dict(canonical), **record.to_mapping(), 'name': canonical['name']
                 }
-                # PassMark is maintained by the online updater. A CSV alias
-                # may refresh descriptive fields, but must not replace that
-                # online score with a potentially stale CSV value.
-                if canonical.get("passmark_score") is not None:
-                    record_values["passmark_score"] = canonical["passmark_score"]
                 if record_values.get("processor_type") is None:
                     record_values["processor_type"] = canonical.get("processor_type")
                 record = CPURecord.from_mapping(record_values)
