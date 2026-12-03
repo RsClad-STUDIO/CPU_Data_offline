@@ -12,9 +12,10 @@ from pathlib import Path
 
 from .application import queries
 from .application.csv_import import preview_csv_import
-from .database_location import configure_database, DatabaseSelectionRequired
+from .database_location import configure_database, configure_language, DatabaseSelectionRequired
 from .infrastructure import database as database_store
 from .application import update as update_service
+from .localization import LocalizationError, load_translations
 
 try:
     from rich.console import Console
@@ -27,36 +28,49 @@ except ImportError:
     RICH = False
 
 
-FIELD_LABELS = [
-    ("brand", "メーカー"),
-    ("processor_type", "製品種別"),
-    ("family", "ファミリー"),
-    ("cores", "コア数"),
-    ("threads", "スレッド数"),
-    ("base_clock", "ベースクロック"),
-    ("boost_clock", "ブーストクロック"),
-    ("tdp", "TDP"),
-    ("socket", "ソケット"),
-    ("process", "製造プロセス"),
-    ("memory_support", "メモリ対応"),
-    ("igpu", "内蔵GPU"),
-    ("passmark_score", "Passmarkスコア"),
-]
+_translator = None
+
+FIELD_LABELS = (
+    "brand", "processor_type", "family", "cores", "threads",
+    "base_clock", "boost_clock", "tdp", "socket", "process",
+    "memory_support", "igpu", "passmark_score",
+)
+
+
+def _t(key, **values):
+    global _translator
+    if _translator is None:
+        _translator = load_translations("ja")
+    return _translator.gettext(key, **values)
+
+
+def _field_labels():
+    return [(field, _t(f"cpu.{field}")) for field in FIELD_LABELS]
+
+
+def _display_processor_type(value):
+    if value is None or value == "":
+        value = "unknown"
+    if value in {"cpu", "soc", "apu", "accelerator", "unknown"}:
+        return _t(f"processor_types.{value}")
+    return str(value)
 
 
 def _fmt_score(score):
-    return "N/A" if score is None else f"{score:,}"
+    return _t("common.not_available") if score is None else f"{score:,}"
 
 
 def print_cpu_detail_rich(row):
     lines = []
-    for field, label in FIELD_LABELS:
+    for field, label in _field_labels():
         try:
             value = row[field]
         except (KeyError, IndexError):
             value = "unknown" if field == "processor_type" else None
-        if value is None or value == "":
-            value = "―"
+        if field == "processor_type":
+            value = _display_processor_type(value)
+        elif value is None or value == "":
+            value = _t("common.not_available")
         if field == "passmark_score":
             value = _fmt_score(row[field])
         lines.append(f"  [bold]{label:<14}[/bold]: {value}")
@@ -86,29 +100,31 @@ def print_cpu_detail(row):
 def print_results_rich(rows):
     table = Table(box=box.SIMPLE_HEAD, show_header=True, header_style="bold cyan")
     table.add_column("#", style="dim", width=4)
-    table.add_column("CPU名", min_width=30)
-    table.add_column("メーカー", width=8)
-    table.add_column("種別", width=12)
-    table.add_column("コア", width=6)
-    table.add_column("スレッド", width=8)
+    table.add_column(_t("cpu.name"), min_width=30)
+    table.add_column(_t("cpu.brand"), width=8)
+    table.add_column(_t("cpu.processor_type"), width=12)
+    table.add_column(_t("cpu.cores"), width=6)
+    table.add_column(_t("cpu.threads"), width=8)
     table.add_column("TDP", width=8)
-    table.add_column("Passmark", justify="right", width=10)
+    table.add_column("PassMark", justify="right", width=10)
     for index, row in enumerate(rows, 1):
         table.add_row(
-            str(index), row["name"], row["brand"] or "―", (row["processor_type"] if "processor_type" in row.keys() else "unknown") or "unknown",
-            row["cores"] or "―", row["threads"] or "―",
+            str(index), row["name"], row["brand"] or _t("common.not_available"),
+            _display_processor_type(row["processor_type"] if "processor_type" in row.keys() else "unknown"),
+            row["cores"] or _t("common.not_available"), row["threads"] or _t("common.not_available"),
             row["tdp"] or "―", _fmt_score(row["passmark_score"]),
         )
     console.print(table)
 
 
 def print_results_plain(rows):
-    print(f"\n{'#':<4} {'CPU名':<40} {'メーカー':<8} {'種別':<12} {'コア':<6} {'Passmark':>10}")
+    print(f"\n{'#':<4} {_t('cpu.name'):<40} {_t('cpu.brand'):<8} {_t('cpu.processor_type'):<12} {_t('cpu.cores'):<6} {'PassMark':>10}")
     print("─" * 72)
     for index, row in enumerate(rows, 1):
         print(
-            f"{index:<4} {row['name']:<40} {(row['brand'] or '―'):<8} "
-            f"{((row['processor_type'] if 'processor_type' in row.keys() else 'unknown') or 'unknown'):<12} {(row['cores'] or '―'):<6} {_fmt_score(row['passmark_score']):>10}"
+            f"{index:<4} {row['name']:<40} {(row['brand'] or _t('common.not_available')):<8} "
+            f"{_display_processor_type(row['processor_type'] if 'processor_type' in row.keys() else 'unknown'):<12} "
+            f"{(row['cores'] or _t('common.not_available')):<6} {_fmt_score(row['passmark_score']):>10}"
         )
     print()
 
@@ -126,16 +142,17 @@ def print_error(message):
 
 
 def print_header():
+    title = _t("cli.header")
+    help_text = _t("cli.interactive_help")
     if RICH:
         console.print(Panel(
-            "[bold cyan]CPU Lookup[/] — オフラインCPU情報検索ツール\n"
-            "[dim]型番の一部を入力して検索。:q または Ctrl+C で終了。:u で更新[/]",
+            f"[bold cyan]CPU Lookup[/] — {title}\n[dim]{help_text}[/]",
             expand=False,
         ))
     else:
         print("=" * 50)
-        print("  CPU Lookup — オフラインCPU情報検索ツール")
-        print("  型番の一部を入力して検索。:q で終了。:u で更新")
+        print(f"  CPU Lookup — {title}")
+        print(f"  {help_text}")
         print("=" * 50)
 
 
@@ -582,6 +599,7 @@ def main(argv=None):
     parser.add_argument("target", nargs="?", help="検索語、CPU ID/名称、またはdbサブコマンド")
     parser.add_argument("extra", nargs="?", help="db backupの保存先")
     parser.add_argument("--db-location", help="DB保存先ディレクトリ。CPU_DATA_HOMEが優先されます")
+    parser.add_argument("--language", help="表示言語コード（例: ja / en）。settings.jsonにも保存されます")
     parser.add_argument("--mode", choices=("fast", "full"), help="updateコマンドの更新モード")
     parser.add_argument("--limit", type=int, default=20, help="searchの最大表示件数")
     parser.add_argument("--type", dest="processor_type", choices=("cpu", "soc", "apu", "accelerator", "unknown"), help="製品種別で絞り込み")
@@ -656,6 +674,13 @@ def main(argv=None):
     except Exception as error:
         print_error(f"DB保存先の決定に失敗しました: {error}")
         return 1
+
+    try:
+        language = configure_language(args.language)
+        _translator = load_translations(language)
+    except (LocalizationError, ValueError, OSError, RuntimeError) as error:
+        print_error(f"表示言語を設定できません: {error}")
+        return 2
 
     if args.query == "search":
         return _run_search(args.target, args.limit, args.format, args.processor_type)
