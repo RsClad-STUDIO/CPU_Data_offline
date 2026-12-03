@@ -115,7 +115,7 @@ def print_results_rich(rows):
     for index, row in enumerate(rows, 1):
         table.add_row(
             str(index), row["name"], row["brand"] or _t("common.not_available"),
-            _display_processor_type(row["processor_type"] if "processor_type" in row else "unknown"),
+            _display_processor_type(row.get("processor_type", "unknown")),
             row["cores"] or _t("common.not_available"), row["threads"] or _t("common.not_available"),
             row["tdp"] or _t("common.not_available"), _fmt_score(row["passmark_score"]),
         )
@@ -128,7 +128,7 @@ def print_results_plain(rows):
     for index, row in enumerate(rows, 1):
         print(
             f"{index:<4} {row['name']:<40} {(row['brand'] or _t('common.not_available')):<8} "
-            f"{_display_processor_type(row['processor_type'] if 'processor_type' in row else 'unknown'):<12} "
+            f"{_display_processor_type(row.get('processor_type', 'unknown')):<12} "
             f"{(row['cores'] or _t('common.not_available')):<6} {_fmt_score(row['passmark_score']):>10}"
         )
     print()
