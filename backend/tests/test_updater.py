@@ -59,6 +59,21 @@ class UpdaterParserTests(unittest.TestCase):
         self.assertIsNone(rows[2]["passmark_score"])
         self.assertIsNone(rows[2]["source_record_id"])
 
+    def test_duplicate_passmark_record_ids_are_disabled_for_all_rows(self):
+        html = """
+        <html><body><table id="cputable">
+          <tr><th>CPU Name</th><th>CPU Mark</th></tr>
+          <tr><td><a href="/cpu.php?cpu=CPU+A&id=9001">CPU A</a></td><td>100</td></tr>
+          <tr><td><a href="/cpu.php?cpu=CPU+B&id=9001">CPU B</a></td><td>200</td></tr>
+          <tr><td><a href="/cpu.php?cpu=CPU+C&id=9002">CPU C</a></td><td>300</td></tr>
+        </table></body></html>
+        """
+        rows = updater._parse_cpu_list_html(html)
+        self.assertEqual(
+            [row["source_record_id"] for row in rows],
+            [None, None, "9002"],
+        )
+
     def test_passmark_progress_is_written_to_stderr_not_stdout(self):
         stdout = io.StringIO()
         stderr = io.StringIO()
@@ -163,42 +178,60 @@ class UpdaterParserTests(unittest.TestCase):
         with self.assertRaises(updater.DataSourceParseError):
             updater._parse_nanoreview_html("<html><body>maintenance page</body></html>")
 
-    def test_update_resolves_renamed_passmark_record_by_stable_id(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
-                database.init_db()
-                database.upsert_cpu({
-                    "name": "Canonical CPU Name",
-                    "passmark_score": 100,
-                })
-                canonical = database.get_cpu_by_name("Canonical CPU Name")
-                database.add_source_alias(
-                    int(canonical["id"]),
-                    "passmark",
-                    "Historical PassMark Name",
-                    source_record_id="4162",
-                )
-                items = [{
-                    "name": "Current PassMark Name",
-                    "passmark_score": 777,
-                    "detail_url": "https://www.cpubenchmark.net/cpu.php?id=4162",
-                    "source_record_id": "4162",
-                }]
-                with patch.object(updater, "fetch_cpu_list", return_value=items):
-                    with patch.object(updater, "BATCH_SIZE", 1):
-                        result = updater.run_update(fast=True)
+    def test_update_resolves_parsed_passmark_id_in_fast_and_full_modes(self):
+        html = """
+        <html><body><table id="cputable">
+          <tr><th>CPU Name</th><th>CPU Mark</th></tr>
+          <tr><td><a href="/cpu.php?cpu=Current+PassMark+Name&id=4162">Current PassMark Name</a></td><td>777</td></tr>
+        </table></body></html>
+        """
+        items = updater._parse_cpu_list_html(html)
+        self.assertEqual(items[0]["source_record_id"], "4162")
 
-                self.assertEqual(result.status, "completed")
-                updated = database.get_cpu_by_name("Canonical CPU Name")
-                self.assertEqual(updated["passmark_score"], 777)
-                self.assertIsNone(database.get_cpu_by_name("Current PassMark Name"))
-                by_id = database.resolve_source_alias_by_record_id("passmark", "4162")
-                self.assertEqual(by_id["canonical_name"], "Canonical CPU Name")
-                current_alias = database.resolve_source_alias(
-                    "passmark", "Current PassMark Name"
-                )
-                self.assertEqual(current_alias["canonical_name"], "Canonical CPU Name")
-                self.assertIsNone(current_alias["source_record_id"])
+        for fast in (True, False):
+            with self.subTest(mode="fast" if fast else "full"):
+                with tempfile.TemporaryDirectory() as directory:
+                    with patch.object(database, "DB_PATH", str(Path(directory) / "cpu.db")):
+                        database.init_db()
+                        database.upsert_cpu({
+                            "name": "Canonical CPU Name",
+                            "passmark_score": 100,
+                        })
+                        canonical = database.get_cpu_by_name("Canonical CPU Name")
+                        database.add_source_alias(
+                            int(canonical["id"]),
+                            "passmark",
+                            "Historical PassMark Name",
+                            source_record_id="4162",
+                        )
+                        with patch.object(updater, "fetch_cpu_list", return_value=items):
+                            with patch.object(updater, "fetch_nanoreview", return_value={}):
+                                with patch.object(updater, "BATCH_SIZE", 1):
+                                    result = updater.run_update(
+                                        fast=fast,
+                                        request_delay_seconds=0,
+                                    )
+
+                        self.assertEqual(result.status, "completed")
+                        updated = database.get_cpu_by_name("Canonical CPU Name")
+                        self.assertEqual(updated["passmark_score"], 777)
+                        self.assertIsNone(
+                            database.get_cpu_by_name("Current PassMark Name")
+                        )
+                        by_id = database.resolve_source_alias_by_record_id(
+                            "passmark", "4162"
+                        )
+                        self.assertEqual(
+                            by_id["canonical_name"], "Canonical CPU Name"
+                        )
+                        current_alias = database.resolve_source_alias(
+                            "passmark", "Current PassMark Name"
+                        )
+                        self.assertEqual(
+                            current_alias["canonical_name"], "Canonical CPU Name"
+                        )
+                        self.assertIsNone(current_alias["source_record_id"])
+
 
     def test_update_rejects_name_alias_conflicting_with_different_record_id(self):
         with tempfile.TemporaryDirectory() as directory:
