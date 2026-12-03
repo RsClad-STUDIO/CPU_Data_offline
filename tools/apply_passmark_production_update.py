@@ -180,8 +180,11 @@ def _staging_snapshot(conn: sqlite3.Connection) -> dict:
             )
         if item["passmark_score"] is None or isinstance(item["passmark_score"], bool):
             raise RuntimeError(f"Missing PassMark score for ID {record_id}")
-        if _record_id_from_url(item["source_url"] or item["cpu_source_url"]) != record_id:
-            raise RuntimeError(f"Staging URL/alias ID mismatch for ID {record_id}")
+        alias_url = item["source_url"] or item["cpu_source_url"]
+        if _record_id_from_url(alias_url) != record_id:
+            raise RuntimeError(f"Staging alias URL/ID mismatch for ID {record_id}")
+        if _record_id_from_url(item["cpu_source_url"]) != record_id:
+            raise RuntimeError(f"Staging CPU URL/ID mismatch for ID {record_id}")
         cpu_name_keys.add(normalize_cpu_name(item["cpu_name"]))
         by_id[record_id] = item
 
@@ -332,8 +335,8 @@ def _apply(
 
     with closing(_connect_readonly(staging_path)) as conn:
         latest_staging = _staging_snapshot(conn)
-    if set(latest_staging["by_id"]) != set(staging["by_id"]):
-        raise RuntimeError("Staging DB changed after preflight; refusing to apply")
+    if latest_staging["by_id"] != staging["by_id"]:
+        raise RuntimeError("Staging DB contents changed after preflight; refusing to apply")
 
     conn = sqlite3.connect(production_path, timeout=30)
     conn.row_factory = sqlite3.Row
