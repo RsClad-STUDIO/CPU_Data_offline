@@ -86,7 +86,7 @@ def main(argv=None) -> int:
 
     try:
         result = apply_passmark_csv_enrichment(preview)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - CLI boundary reports preflight/apply failures
         print(f"CSV enrichment failed: {error}", file=sys.stderr)
         return 1
 
