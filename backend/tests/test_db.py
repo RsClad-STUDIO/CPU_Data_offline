@@ -477,7 +477,7 @@ class DatabaseTests(unittest.TestCase):
                 )
             """)
 
-    def _replace_cpu_type_check(self, check_sql):
+    def _replace_cpu_type_check(self, check_sql, collation=""):
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             conn.execute("DROP TABLE cpu_source_aliases")
             conn.execute("DROP TABLE cpus")
@@ -499,7 +499,7 @@ class DatabaseTests(unittest.TestCase):
                     igpu TEXT,
                     passmark_score INTEGER,
                     source_url TEXT,
-                    processor_type TEXT NOT NULL DEFAULT 'unknown' {check_sql},
+                    processor_type TEXT {collation} NOT NULL DEFAULT 'unknown' {check_sql},
                     updated_at TEXT DEFAULT (datetime('now'))
                 )
             """)
@@ -549,6 +549,15 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(result, "schema_invalid")
 
 
+
+    def test_verify_rejects_nocase_processor_type_column(self):
+        self._replace_cpu_type_check(
+            "CHECK(processor_type IN ('cpu', 'soc', 'apu', 'accelerator', 'unknown'))",
+            collation="COLLATE NOCASE",
+        )
+        valid, result = db.verify_database()
+        self.assertFalse(valid)
+        self.assertEqual(result, "schema_invalid")
 
     def test_verify_rejects_case_variant_processor_type_check_values(self):
         self._replace_cpu_type_check(
