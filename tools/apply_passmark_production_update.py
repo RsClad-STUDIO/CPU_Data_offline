@@ -156,8 +156,13 @@ def _staging_snapshot(conn: sqlite3.Connection) -> dict:
     by_id: dict[str, dict] = {}
     source_names: dict[str, str] = {}
     cpu_name_keys: set[str] = set()
+    staging_cpu_ids: set[int] = set()
     for row in alias_rows:
         item = dict(row)
+        cpu_id = int(item["cpu_id"])
+        if cpu_id in staging_cpu_ids:
+            raise RuntimeError(f"Multiple PassMark ID aliases point to staging CPU id={cpu_id}")
+        staging_cpu_ids.add(cpu_id)
         record_id = item["source_record_id"]
         if not isinstance(record_id, str) or not record_id.isdigit():
             raise RuntimeError(f"Invalid staging PassMark ID: {record_id!r}")
@@ -182,6 +187,8 @@ def _staging_snapshot(conn: sqlite3.Connection) -> dict:
 
     if len(cpu_name_keys) != EXPECTED_STAGING_COUNT:
         raise RuntimeError("Staging CPU names are not unique")
+    if len(staging_cpu_ids) != EXPECTED_STAGING_COUNT:
+        raise RuntimeError("Not every staging CPU has exactly one PassMark ID alias")
     if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
         raise RuntimeError("Staging database contains a foreign-key violation")
     return {"by_id": by_id, "cpu_count": len(cpu_rows)}
@@ -272,7 +279,7 @@ def _insert_alias(
     )
 
 
-def _verify_backup(path: Path) -> None:
+def _verify_backup(path: Path, expected_production: dict) -> None:
     with closing(_connect_readonly(path)) as conn:
         _check_integrity(conn, "Backup")
         if _meta(conn, "schema_version") != "2":
@@ -280,6 +287,17 @@ def _verify_backup(path: Path) -> None:
         count = conn.execute("SELECT COUNT(*) FROM cpus").fetchone()[0]
         if count != EXPECTED_PRODUCTION_COUNT:
             raise RuntimeError(f"Backup CPU count mismatch: {count}")
+        backup_snapshot = _production_snapshot(conn)
+        expected = expected_production["by_id"]
+        actual = backup_snapshot["by_id"]
+        if {
+            key: (value["id"], value["name"], value["source_url"], value["passmark_score"])
+            for key, value in actual.items()
+        } != {
+            key: (value["id"], value["name"], value["source_url"], value["passmark_score"])
+            for key, value in expected.items()
+        }:
+            raise RuntimeError("Backup contents do not match the production preflight snapshot")
 
 
 def _apply(
@@ -298,7 +316,7 @@ def _apply(
         f"{production_path.name}.pre-passmark-v3-{timestamp_tag}.bak"
     )
     backup_path = database.backup_database(backup_path)
-    _verify_backup(backup_path)
+    _verify_backup(backup_path, production)
 
     # The backup is complete. Recheck both inputs before opening a write transaction.
     with closing(_connect_readonly(production_path)) as conn:
@@ -391,6 +409,7 @@ def _apply(
                 for column in database.INSERT_COLUMNS
                 if column not in ("name_key", "updated_at")
             }
+            record["name"] = source["cpu_name"]
             prepared = database._prepare(record)
             columns = ", ".join(database.INSERT_COLUMNS)
             placeholders = ", ".join("?" for _ in database.INSERT_COLUMNS)
