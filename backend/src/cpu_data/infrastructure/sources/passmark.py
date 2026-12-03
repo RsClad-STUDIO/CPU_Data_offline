@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 from bs4 import BeautifulSoup
 
 from ...domain.identity import normalize_cpu_name
+from ...domain.vendors import classify_vendor as _brand  # noqa: F401 - compatibility export consumed by application.update
 from ..http import get as _default_get
 from .errors import DataSourceParseError
 
