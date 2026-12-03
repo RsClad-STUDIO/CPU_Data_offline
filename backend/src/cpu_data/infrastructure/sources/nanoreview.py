@@ -1,9 +1,8 @@
 """NanoReview acquisition and CPU specification normalization."""
 import re
 
-import requests
-
 from bs4 import BeautifulSoup
+import requests
 
 from ...domain.vendors import classify_vendor as _brand
 from ..http import get as _default_get
