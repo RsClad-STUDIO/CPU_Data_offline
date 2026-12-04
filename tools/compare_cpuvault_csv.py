@@ -25,21 +25,21 @@ HEADER_ALIASES = {
     "family": ("SERIES", "FAMILY", "CPU FAMILY"),
     "cores": ("CORES_NUM", "CORES", "CORE COUNT", "NUMBER OF CORES"),
     "threads": ("THREADS_NUM", "THREADS", "THREAD COUNT", "NUMBER OF THREADS"),
-    "base_clock": ("BASE_GHZ_NUM", "BASE CLOCK", "BASE FREQUENCY", "BASE GHZ"),
-    "boost_clock": ("BOOST_GHZ_NUM", "BOOST CLOCK", "MAX BOOST", "BOOST FREQUENCY"),
-    "tdp": ("TDP_W_NUM", "TDP", "TDP W", "THERMAL DESIGN POWER"),
+    "base_clock": ("BASE_GHZ_NUM", "BASE CLOCK", "BASE FREQUENCY", "BASE GHZ", "BASE_CLOCK_GHZ"),
+    "boost_clock": ("BOOST_GHZ_NUM", "BOOST CLOCK", "MAX BOOST", "BOOST FREQUENCY", "BOOST_CLOCK_GHZ"),
+    "tdp": ("TDP_W_NUM", "TDP", "TDP W", "THERMAL DESIGN POWER", "TDP_W"),
     "socket": ("SOCKET", "CPU SOCKET"),
-    "process": ("NODE", "PROCESS", "PROCESS NODE", "LITHOGRAPHY"),
-    "memory_support": ("MEMORY", "MEMORY SUPPORT", "MEMORY TYPE"),
+    "process": ("NODE", "PROCESS", "PROCESS NODE", "LITHOGRAPHY", "PROCESS_NODE"),
+    "memory_support": ("MEMORY", "MEMORY SUPPORT", "MEMORY TYPE", "MEMORY_SUPPORT"),
     "category": ("TYPE", "CATEGORY", "SEGMENT", "MARKET SEGMENT"),
 }
 EXTRA_HEADERS = {
-    "l3_cache": ("L3_CACHE", "L3 CACHE", "L3 CACHE MB"),
+    "l3_cache": ("L3_CACHE", "L3 CACHE", "L3 CACHE MB", "L3_CACHE_MB"),
     "release_year": ("RELEASE_YEAR", "RELEASE YEAR", "YEAR"),
-    "score": ("SCORE_NUM", "SCORE", "BENCHMARK SCORE"),
-    "msrp": ("MSRP_USD_NUM", "MSRP", "MSRP USD", "PRICE USD"),
-    "score_per_usd": ("SCORE_PER_USD", "SCORE PER USD"),
-    "score_per_watt": ("SCORE_PER_WATT", "SCORE PER WATT"),
+    "score": ("SCORE_NUM", "SCORE", "BENCHMARK SCORE", "CPUVault_SCORE"),
+    "msrp": ("MSRP_USD_NUM", "MSRP", "MSRP USD", "PRICE USD", "MSRP_USD"),
+    "score_per_usd": ("SCORE_PER_USD", "SCORE PER USD", "CPUVault_SCORE_PER_USD"),
+    "score_per_watt": ("SCORE_PER_WATT", "SCORE PER WATT", "CPUVault_SCORE_PER_WATT"),
 }
 NUMERIC_FIELDS = {"cores", "threads", "base_clock", "boost_clock", "tdp"}
 
