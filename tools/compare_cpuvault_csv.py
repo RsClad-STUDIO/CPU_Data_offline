@@ -301,8 +301,7 @@ def main() -> int:
         "duplicate_cpuvault_names": duplicate_names,
         "field_comparison": field_stats,
         "additional_csv_columns_not_mapped_to_current_db": {
-            field: source_headers for field in EXTRA_HEADERS
-            if field in columns
+            field: columns[field] for field in EXTRA_HEADERS if field in columns
         },
         "reports": [
             "unmatched.csv",
