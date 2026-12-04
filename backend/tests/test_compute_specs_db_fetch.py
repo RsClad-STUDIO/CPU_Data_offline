@@ -83,6 +83,8 @@ class ComputeSpecsDBFetcherTests(unittest.TestCase):
             "Intel(R) Core(TM) i7-5960X CPU @ 3.00": "Intel Core i7-5960X",
             "Intel(R) Xeon(R) CPU E5-2620 v2 @ 2.10": "Intel Xeon E5-2620 v2",
             "Intel(R) Xeon(R) CPU W-2125 CPU @ 4.00": "Intel Xeon W-2125",
+            "Intel(R) Xeon(R) CPU E3-1270 v6 @ 3.80": "Intel Xeon E3-1270 v6",
+            "Intel(R) Xeon(R) CPU E5-1650 v2 @ 3.50": "Intel Xeon E5-1650 v2",
             "AMD EPYC 7773X 64-Core Processor": "AMD EPYC 7773X",
         }
         for source_name, expected in cases.items():
