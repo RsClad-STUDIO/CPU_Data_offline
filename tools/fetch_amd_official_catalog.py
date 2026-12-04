@@ -94,6 +94,12 @@ def parse_amd_catalog_html(html: str, source_url: str) -> list[dict[str, str]]:
 
     rows = selected.find("tbody")
     source_rows = rows.find_all("tr") if rows else selected.find_all("tr")[1:]
+    source_id_indices = [
+        index for index, header in enumerate(selected_headers)
+        if _key(header) in {
+            _key("Product ID Boxed"), _key("Product ID Tray"), _key("Product ID")
+        }
+    ]
     output: list[dict[str, str]] = []
     for row in source_rows:
         cells = row.find_all(["td", "th"], recursive=False)
@@ -102,6 +108,12 @@ def parse_amd_catalog_html(html: str, source_url: str) -> list[dict[str, str]]:
         values = [cell.get_text(" ", strip=True) for cell in cells]
 
         def value(field: str) -> str:
+            if field == "source_record_id":
+                return next(
+                    (values[index].strip() for index in source_id_indices
+                     if index < len(values) and values[index].strip()),
+                    "",
+                )
             index = selected_map.get(field)
             return values[index].strip() if index is not None and index < len(values) else ""
 
