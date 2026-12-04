@@ -52,8 +52,17 @@ def normalize_name(value: object) -> str:
     if value is None:
         return ""
     value = unicodedata.normalize("NFKC", str(value))
-    value = re.sub(r"\s+", " ", value).strip()
+    value = re.sub(r"\\s+", " ", value).strip()
     return value.casefold()
+
+
+def normalize_match_name(value: object, brand: object = None) -> str:
+    """Normalize vendor prefixes without removing model-identifying suffixes."""
+    normalized = normalize_name(value)
+    vendor = normalize_name(brand)
+    if vendor in {"amd", "intel"}:
+        normalized = re.sub(rf"^{re.escape(vendor)}\\s+", "", normalized)
+    return normalized
 
 
 def clean(value: object):
@@ -168,31 +177,52 @@ def main() -> int:
 
     db_by_id = {int(row["id"]): row for row in db_rows}
     db_by_name = {}
+    db_by_normalized_name = {}
     for row in db_rows:
-        db_by_name.setdefault(normalize_name(row.get("name")), []).append(row)
+        raw_key = normalize_name(row.get("name"))
+        db_by_name.setdefault(raw_key, []).append(row)
+        match_key = normalize_match_name(row.get("name"), row.get("brand"))
+        db_by_normalized_name.setdefault(match_key, []).append(row)
+
     alias_index = {}
     for row in aliases:
-        key = normalize_name(row.get("source_name_key") or row.get("source_name"))
+        cpu = db_by_id.get(int(row["cpu_id"]))
+        brand = cpu.get("brand") if cpu else None
+        key = normalize_match_name(
+            row.get("source_name_key") or row.get("source_name"), brand
+        )
         if key:
             alias_index.setdefault(key, set()).add(int(row["cpu_id"]))
 
-    exact, alias_matches, unmatched = [], [], []
+    exact, normalized_matches, alias_matches, unmatched = [], [], [], []
     source_name_counts = Counter(normalize_name(row.get(columns["name"])) for row in source_rows)
     for source in source_rows:
         name = clean(source.get(columns["name"]))
-        key = normalize_name(name)
-        direct = db_by_name.get(key, [])
+        brand = source.get(columns.get("brand", "")) if columns.get("brand") else None
+        raw_key = normalize_name(name)
+        match_key = normalize_match_name(name, brand)
+        direct = db_by_name.get(raw_key, [])
         if len(direct) == 1:
             exact.append((source, direct[0]))
-        elif len(direct) > 1:
+            continue
+        if len(direct) > 1:
             unmatched.append({**source, "MATCH_STATUS": "ambiguous_db_duplicate"})
+            continue
+
+        normalized = db_by_normalized_name.get(match_key, [])
+        if len(normalized) == 1:
+            normalized_matches.append((source, normalized[0]))
+            continue
+        if len(normalized) > 1:
+            unmatched.append({**source, "MATCH_STATUS": "ambiguous_normalized_name"})
+            continue
+
+        ids = [i for i in alias_index.get(match_key, set()) if i in db_by_id]
+        if len(ids) == 1:
+            alias_matches.append((source, db_by_id[ids[0]]))
         else:
-            ids = [i for i in alias_index.get(key, set()) if i in db_by_id]
-            if len(ids) == 1:
-                alias_matches.append((source, db_by_id[ids[0]]))
-            else:
-                status = "ambiguous_alias" if len(ids) > 1 else "unmatched"
-                unmatched.append({**source, "MATCH_STATUS": status})
+            status = "ambiguous_alias" if len(ids) > 1 else "unmatched"
+            unmatched.append({**source, "MATCH_STATUS": status})
 
     # Fuzzy candidates are review-only; they are never promoted to matches.
     db_by_brand = {}
@@ -201,25 +231,31 @@ def main() -> int:
     fuzzy = []
     for source in unmatched:
         source_name = clean(source.get(columns["name"]))
-        brand = normalize_name(source.get(columns.get("brand", "")))
+        source_brand = source.get(columns.get("brand", "")) if columns.get("brand") else None
+        brand = normalize_name(source_brand)
         candidates = db_by_brand.get(brand, []) if brand else db_rows
-        candidate_names = [normalize_name(row.get("name")) for row in candidates]
+        source_key = normalize_match_name(source_name, source_brand)
+        candidate_keys = {
+            normalize_match_name(row.get("name"), row.get("brand")): row
+            for row in candidates
+        }
         for candidate in difflib.get_close_matches(
-            normalize_name(source_name), candidate_names, n=3, cutoff=0.86
+            source_key, list(candidate_keys), n=3, cutoff=0.86
         ):
-            target = next(row for row in candidates if normalize_name(row.get("name")) == candidate)
+            target = candidate_keys[candidate]
             fuzzy.append({
                 "CPUVault_CPU": source_name or "",
                 "CPUVault_Brand": source.get(columns.get("brand", ""), ""),
                 "Candidate_DB_CPU": target.get("name", ""),
                 "Candidate_DB_ID": target.get("id", ""),
                 "Similarity": round(difflib.SequenceMatcher(
-                    None, normalize_name(source_name), candidate
+                    None, source_key, candidate
                 ).ratio(), 4),
                 "Review_Required": "YES",
             })
 
-    matched = exact + alias_matches
+    matched = exact + normalized_matches + alias_matches
+
     field_stats = {}
     field_rows = []
     for db_field in HEADER_ALIASES:
@@ -295,6 +331,7 @@ def main() -> int:
             str(row.get(columns.get("category", ""), "")) for row in source_rows
         )),
         "exact_name_matches": len(exact),
+        "normalized_name_matches": len(normalized_matches),
         "source_alias_matches": len(alias_matches),
         "unmatched_or_ambiguous": len(unmatched),
         "fuzzy_candidates_review_only": len(fuzzy),
