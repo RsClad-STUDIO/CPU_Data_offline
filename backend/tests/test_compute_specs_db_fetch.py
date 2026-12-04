@@ -74,6 +74,21 @@ class ComputeSpecsDBFetcherTests(unittest.TestCase):
         self.assertEqual(summary["unvalidated_rows_skipped"], 1)
         self.assertEqual(summary["database_changes"], "none")
 
+    def test_normalizes_vendor_display_decorations_without_losing_model_tokens(self):
+        from tools.fetch_compute_specs_db import _canonical_cpu_name
+
+        cases = {
+            "AMD Opteron(TM) Processor 6212": "AMD Opteron 6212",
+            "AMD Opteron(tm) Processor 6378": "AMD Opteron 6378",
+            "Intel(R) Core(TM) i7-5960X CPU @ 3.00": "Intel Core i7-5960X",
+            "Intel(R) Xeon(R) CPU E5-2620 v2 @ 2.10": "Intel Xeon E5-2620 v2",
+            "Intel(R) Xeon(R) CPU W-2125 CPU @ 4.00": "Intel Xeon W-2125",
+            "AMD EPYC 7773X 64-Core Processor": "AMD EPYC 7773X",
+        }
+        for source_name, expected in cases.items():
+            with self.subTest(source_name=source_name):
+                self.assertEqual(_canonical_cpu_name(source_name), expected)
+
     def test_required_headers_are_enforced(self):
         raw = b"CPU Model Name,Validated\nCPU,True\n"
         with self.assertRaisesRegex(ValueError, "missing required columns"):
