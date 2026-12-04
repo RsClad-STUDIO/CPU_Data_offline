@@ -100,3 +100,28 @@ Important mapping rules:
 - CPUVault tier, release year, L3 cache, MSRP, score-per-dollar, and score-per-watt
   remain source-specific fields and are not silently mapped to unrelated DB fields.
 - No fuzzy match is automatically accepted.
+
+
+## AMD official processor catalogue acquisition
+
+Fetch the public AMD processor specification table into a staging CSV:
+
+```powershell
+python .\tools\fetch_amd_official_catalog.py
+```
+
+The default source is AMD's official desktop/laptop/workstation processor
+specification catalogue. Additional official AMD catalogue pages can be supplied
+with repeated `--url` arguments. Each URL must use HTTPS on `amd.com`.
+The tool makes one GET request per supplied catalogue page; it does not crawl
+individual product pages.
+
+The output CSV is suitable for the existing read-only import preview:
+
+```powershell
+cpu-lookup csv preview .\amd_official_catalog.csv --source-name amd --profile amd-official --retrieved-at "<ISO-8601 timestamp>"
+```
+
+The source-specific product ID is retained as an unmapped CSV column for audit.
+The tool never opens, migrates, or writes the configured CPU database. Output
+files are never overwritten; choose new paths if they already exist.
