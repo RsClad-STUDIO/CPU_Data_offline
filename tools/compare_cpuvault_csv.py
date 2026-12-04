@@ -52,7 +52,7 @@ def normalize_name(value: object) -> str:
     if value is None:
         return ""
     value = unicodedata.normalize("NFKC", str(value))
-    value = re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"\s+", " ", value).strip()
     return value.casefold()
 
 
@@ -61,7 +61,7 @@ def normalize_match_name(value: object, brand: object = None) -> str:
     normalized = normalize_name(value)
     vendor = normalize_name(brand)
     if vendor in {"amd", "intel"}:
-        normalized = re.sub(rf"^{re.escape(vendor)}\\s+", "", normalized)
+        normalized = re.sub(rf"^{re.escape(vendor)}\s+", "", normalized)
     return normalized
 
 
