@@ -122,6 +122,7 @@ The output CSV is suitable for the existing read-only import preview:
 cpu-lookup csv preview .\amd_official_catalog.csv --source-name amd --profile amd-official --retrieved-at "<ISO-8601 timestamp>"
 ```
 
-The source-specific product ID is retained as an unmapped CSV column for audit.
-The tool never opens, migrates, or writes the configured CPU database. Output
+The source-specific product ID and retrieval timestamp are retained in the CSV
+and summary JSON for audit. The tool never opens, migrates, or writes the
+configured CPU database. Output
 files are never overwritten; choose new paths if they already exist.
