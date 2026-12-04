@@ -1,0 +1,32 @@
+﻿CPU candidate audit v5 - review suggestions only
+Generated: 2026-12-01 13:33:26
+Input: D:\SSD\デスクトップ\Project\CPU_Data_offline\cpu_candidate_audit_v4_20261201-131123_manual_review.csv
+Input rows: 151
+Mapped row decisions: 151
+Unmapped / unverified: 48
+
+Review disposition counts:
+core_design                      2
+cpu_product                     13
+device_or_board                 28
+platform_code                   35
+soc_product                     14
+typo_candidate                   1
+unverified                      48
+vendor_only                      4
+virtual_cpu                      6
+
+CPU catalog eligibility counts:
+no                              75
+pending                         67
+yes                              9
+
+Evidence level counts:
+manufacturer_primary            13
+name_inference_only             80
+none                            40
+official_platform_documentation     9
+reputable_secondary              9
+
+Safety: V5 is review suggestions only. It does not modify input CSVs, original benchmark CSV, SQLite database, or network resources.
+PassMark licensing remains unresolved; do not import or redistribute source data until permitted.

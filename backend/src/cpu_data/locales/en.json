@@ -1,0 +1,41 @@
+{
+  "cpu": {
+    "name": "CPU name",
+    "brand": "Manufacturer",
+    "processor_type": "Processor type",
+    "family": "Family",
+    "cores": "Cores",
+    "threads": "Threads",
+    "base_clock": "Base clock",
+    "boost_clock": "Boost clock",
+    "tdp": "TDP",
+    "socket": "Socket",
+    "process": "Process",
+    "memory_support": "Memory support",
+    "igpu": "Integrated GPU",
+    "passmark_score": "CPU Mark",
+    "thread_mark": "Thread Mark",
+    "number_of_sockets": "Number of sockets",
+    "price": "Price",
+    "cpu_value": "CPU Value",
+    "thread_value": "Thread Value",
+    "power_perf": "Power performance",
+    "test_date": "Test date",
+    "category": "Category"
+  },
+  "processor_types": {
+    "cpu": "CPU",
+    "soc": "SoC",
+    "apu": "APU",
+    "accelerator": "Accelerator",
+    "unknown": "Unclassified"
+  },
+  "common": {
+    "not_available": "—",
+    "not_known": "Unknown"
+  },
+  "cli": {
+    "header": "Offline CPU information lookup",
+    "interactive_help": "Enter part of a model name to search. :q or Ctrl+C to quit. :u to update"
+  }
+}
