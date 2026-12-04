@@ -195,3 +195,38 @@ The audit:
   `summary.json` into a new output directory; existing output directories are
   never overwritten.
 - Treats formatting-only matches as review candidates, not automatic imports.
+
+
+## Compute Specs DB server CPU catalogue (read-only fetch)
+
+Fetch the public server-CPU CSV maintained by Compute Specs DB and normalize
+only rows whose `Validated` column is true:
+
+```powershell
+python .\\tools\\fetch_compute_specs_db.py
+```
+
+Default outputs:
+
+- `compute_specs_db_server_normalized.csv`
+- `compute_specs_db_server_summary.json`
+
+The source currently focuses on server/datacenter CPUs (including Intel Xeon
+and AMD EPYC). The dataset publisher states that the data is MIT-licensed and
+that validated entries were checked manually against manufacturer sources.
+The fetcher retains every original source column under a
+`compute_specs_*` name, maps only the current CPURecord-compatible fields,
+records the source SHA-256, and skips unvalidated rows.
+
+The fetcher uses the existing shared HTTP client and performs one CSV download.
+It does not crawl product pages, open the production database, create CPU
+records, or apply any values. Review the summary and use the existing
+read-only preview before considering any future import:
+
+```powershell
+$retrievedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+cpu-lookup csv preview .\\compute_specs_db_server_normalized.csv --source-name compute-specs-db --profile validated-server --retrieved-at $retrievedAt
+```
+
+Source and license details: [Compute Specs DB About](https://computespecsdb.com/about)
+and [source repository](https://github.com/elokwentnie/compute-specs-db).
