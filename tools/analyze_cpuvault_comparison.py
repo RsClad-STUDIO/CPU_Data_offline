@@ -11,7 +11,7 @@ import argparse
 import csv
 import json
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 
@@ -30,10 +30,10 @@ def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
 def model_token(name: str) -> tuple[str, str]:
     """Return the trailing model identifier split into numeric and suffix parts."""
     value = re.sub(r"^(?:amd|intel)\s+", "", name.strip(), flags=re.IGNORECASE)
-    match = re.search(r"(\d+[a-z]*(?:\+*)?)\s*$", value, flags=re.IGNORECASE)
-    if not match:
+    tokens = re.findall(r"\d+[a-z]*(?:\+*)?", value, flags=re.IGNORECASE)
+    if not tokens:
         return "", ""
-    token = match.group(1).casefold()
+    token = tokens[-1].casefold()
     number = re.match(r"\d+", token)
     return (number.group(0) if number else "", token[number.end():] if number else "")
 
