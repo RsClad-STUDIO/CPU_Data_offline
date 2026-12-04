@@ -59,8 +59,8 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(row.record.boost_clock, "Up to 5.4 GHz")
         self.assertEqual(row.record.memory_support, "DDR5")
         self.assertEqual(row.record.source_url, "https://www.amd.com/example")
-        self.assertEqual(row.unknown_fields, {})
-        self.assertEqual(preview.unknown_columns, ())
+        self.assertEqual(row.unknown_fields, {"source_record_id": "100-000000591"})
+        self.assertEqual(preview.unknown_columns, ("source_record_id",))
 
     def test_maps_processor_type_headers_and_normalizes_case(self):
         preview = preview_csv(b"CPU Name,Product Type\nExample SoC,SOC\n")
