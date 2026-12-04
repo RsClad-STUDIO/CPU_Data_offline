@@ -126,3 +126,45 @@ The source-specific product ID is retained in the CSV; the retrieval timestamp
 and per-page row counts are recorded in the summary JSON for audit. The tool never opens, migrates, or writes the
 configured CPU database. Output
 files are never overwritten; choose new paths if they already exist.
+
+## AMD official CSV workflow (preferred)
+
+AMD's downloaded `Processor Specifications.csv` is the preferred source input.
+The older `fetch_amd_official_catalog.py` HTML-table request is retained for
+reference but should not be used as the default acquisition path; AMD's direct
+CSV download avoids relying on a rendered HTML table.
+
+From the repository root:
+
+```powershell
+python .\tools\normalize_amd_official_csv.py
+```
+
+Optional paths:
+
+```powershell
+python .\tools\normalize_amd_official_csv.py --csv ".\Processor Specifications.csv" --output ".\amd_official_catalog_normalized.csv" --summary ".\amd_official_catalog_normalized_summary.json"
+```
+
+The normalizer:
+- Reads UTF-8 CSV with or without a BOM.
+- Produces canonical columns supported by the read-only CSV preview
+  (`name`, `brand`, `family`, `cores`, `threads`, clocks, TDP, socket,
+  process, memory, graphics, category and source URL).
+- Retains every original AMD column under an `amd_`-prefixed column, including
+  codename, cache, cTDP, launch date, PCIe, memory specifications, graphics
+  details, product IDs and supported technologies.
+- Keeps official CPU names and source values unchanged; it does not infer
+  missing specifications or convert ambiguous units.
+- Writes a separate summary JSON and refuses to overwrite existing outputs.
+
+Then run the read-only import preview:
+
+```powershell
+$retrievedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+cpu-lookup csv preview .\amd_official_catalog_normalized.csv --source-name amd --profile amd-official --retrieved-at $retrievedAt
+```
+
+This workflow does not access or modify the configured production database.
+Unknown AMD-specific columns remain visible in the preview as unknown fields;
+they are not silently discarded or applied to the database.
