@@ -58,7 +58,9 @@ def _with_unit(value: str, unit: str) -> str:
     return f"{value} {unit}"
 
 
-def normalize_csv(raw: bytes) -> tuple[list[str], list[dict[str, str]], dict[str, object]]:
+def normalize_csv(
+    raw: bytes,
+) -> tuple[list[str], list[dict[str, str]], dict[str, object]]:
     if len(raw) > MAX_SOURCE_BYTES:
         raise ValueError("Compute Specs DB CSV exceeds the 10 MiB safety limit")
     try:
