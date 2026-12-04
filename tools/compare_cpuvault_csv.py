@@ -181,17 +181,23 @@ def main() -> int:
     for row in db_rows:
         raw_key = normalize_name(row.get("name"))
         db_by_name.setdefault(raw_key, []).append(row)
-        match_key = normalize_match_name(row.get("name"), row.get("brand"))
+        match_key = (
+            normalize_name(row.get("brand")),
+            normalize_match_name(row.get("name"), row.get("brand")),
+        )
         db_by_normalized_name.setdefault(match_key, []).append(row)
 
     alias_index = {}
     for row in aliases:
         cpu = db_by_id.get(int(row["cpu_id"]))
         brand = cpu.get("brand") if cpu else None
-        key = normalize_match_name(
-            row.get("source_name_key") or row.get("source_name"), brand
+        key = (
+            normalize_name(brand),
+            normalize_match_name(
+                row.get("source_name_key") or row.get("source_name"), brand
+            ),
         )
-        if key:
+        if key[1]:
             alias_index.setdefault(key, set()).add(int(row["cpu_id"]))
 
     exact, normalized_matches, alias_matches, unmatched = [], [], [], []
@@ -200,7 +206,7 @@ def main() -> int:
         name = clean(source.get(columns["name"]))
         brand = source.get(columns.get("brand", "")) if columns.get("brand") else None
         raw_key = normalize_name(name)
-        match_key = normalize_match_name(name, brand)
+        match_key = (normalize_name(brand), normalize_match_name(name, brand))
         direct = db_by_name.get(raw_key, [])
         if len(direct) == 1:
             exact.append((source, direct[0]))
