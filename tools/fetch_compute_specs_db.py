@@ -59,13 +59,29 @@ def _with_unit(value: str, unit: str) -> str:
 
 
 def _canonical_cpu_name(value: str) -> str:
-    """Remove Compute Specs DB's display-only core-count suffix."""
-    return re.sub(
+    """Remove source display decorations without changing model identifiers."""
+    name = (value or "").strip()
+    name = re.sub(r"\((?:R|TM|C)\)", "", name, flags=re.IGNORECASE)
+    name = re.sub(
         r"\s+\d+-Core Processor$",
         "",
-        (value or "").strip(),
+        name,
         flags=re.IGNORECASE,
     )
+    name = re.sub(
+        r"\s+CPU\s+@\s*\d+(?:\.\d+)?(?:\s*GHz)?$",
+        "",
+        name,
+        flags=re.IGNORECASE,
+    )
+    name = re.sub(
+        r"\b(Xeon|Core|Opteron)\s+(?:CPU|Processor)\s+",
+        r"\\1 ",
+        name,
+        flags=re.IGNORECASE,
+    )
+    name = re.sub(r"\s+", " ", name).strip()
+    return name
 
 
 def normalize_csv(
