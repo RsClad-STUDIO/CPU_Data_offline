@@ -216,7 +216,10 @@ and AMD EPYC). The dataset publisher states that the data is MIT-licensed and
 that validated entries were checked manually against manufacturer sources.
 The fetcher retains every original source column under a
 `compute_specs_*` name, maps only the current CPURecord-compatible fields,
-records the source SHA-256, and skips unvalidated rows.
+removes only the trailing display suffix such as `16-Core Processor` from the
+canonical identity name (the exact original name remains in
+`compute_specs_cpu_model_name`), records the source SHA-256, and skips
+unvalidated rows.
 
 The fetcher uses the existing shared HTTP client and performs one CSV download.
 It does not crawl product pages, open the production database, create CPU
