@@ -168,3 +168,30 @@ cpu-lookup csv preview .\amd_official_catalog_normalized.csv --source-name amd -
 This workflow does not access or modify the configured production database.
 Unknown AMD-specific columns remain visible in the preview as unknown fields;
 they are not silently discarded or applied to the database.
+
+## AMD official catalogue name audit (read-only)
+
+The CSV preview's `new` status uses the database's strict CPU-name identity
+normalization. To identify harmless AMD catalogue typography differences before
+considering any import, run this separate audit:
+
+```powershell
+python .\tools\analyze_amd_name_matches.py --csv .\amd_official_catalog_normalized.csv
+```
+
+Optional database and output paths:
+
+```powershell
+python .\tools\analyze_amd_name_matches.py --csv .\amd_official_catalog_normalized.csv --db "$env:LOCALAPPDATA\CPU_Data_offline\cpu.db" --output-dir .\amd_name_audit_review
+```
+
+The audit:
+- Opens the database with SQLite `mode=ro` and `PRAGMA query_only=ON`.
+- Ignores trademark/copyright marks, normalizes Unicode dash variants to spaces,
+  collapses whitespace, case-folds, and removes only the leading vendor name.
+- Preserves model-identifying tokens including AI, PRO, X3D, GE, G and `+`.
+- Does not use fuzzy matching, create aliases, or change the database.
+- Writes `name_match_report.csv`, `possible_new_amd_cpus.csv`, and
+  `summary.json` into a new output directory; existing output directories are
+  never overwritten.
+- Treats formatting-only matches as review candidates, not automatic imports.
