@@ -69,7 +69,7 @@ def _canonical_cpu_name(value: str) -> str:
         flags=re.IGNORECASE,
     )
     name = re.sub(
-        r"\s+CPU\s+@\s*\d+(?:\.\d+)?(?:\s*GHz)?$",
+        r"\s+(?:CPU\s*)?@\s*\d+(?:\.\d+)?(?:\s*GHz)?$",
         "",
         name,
         flags=re.IGNORECASE,
