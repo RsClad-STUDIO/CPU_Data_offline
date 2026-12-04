@@ -99,9 +99,15 @@ def _header_key(value: str) -> str:
 
 
 _ALIAS_TO_FIELD = {
-    _header_key(alias): field
-    for field, aliases in _FIELD_ALIASES.items()
-    for alias in aliases
+    **{
+        _header_key(alias): field
+        for field, aliases in _FIELD_ALIASES.items()
+        for alias in aliases
+    },
+    # Canonical dataclass field names are also valid CSV headers. In
+    # particular, preserve underscores in snake_case headers such as
+    # base_clock, processor_type, memory_support, and source_record_id.
+    **{_header_key(field): field for field in _VALID_FIELDS},
 }
 
 
