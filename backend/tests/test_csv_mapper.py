@@ -44,6 +44,24 @@ class CSVMapperTests(unittest.TestCase):
         self.assertEqual(record.category, "Desktop")
         self.assertEqual(preview.unknown_columns, ())
 
+    def test_maps_canonical_snake_case_headers(self):
+        preview = preview_csv(
+            b"name,brand,processor_type,family,cores,threads,base_clock,boost_clock,"
+            b"tdp,socket,process,memory_support,igpu,category,source_url,source_record_id\n"
+            b"AMD Ryzen 7 7700X,AMD,cpu,Raphael,8,16,4.5 GHz,Up to 5.4 GHz,"
+            b"105W,AM5,TSMC 5nm,DDR5,AMD Radeon Graphics,Desktops,"
+            b"https://www.amd.com/example,100-000000591\n"
+        )
+        row = preview.rows[0]
+        self.assertEqual(row.status, "new")
+        self.assertEqual(row.record.processor_type, "cpu")
+        self.assertEqual(row.record.base_clock, "4.5 GHz")
+        self.assertEqual(row.record.boost_clock, "Up to 5.4 GHz")
+        self.assertEqual(row.record.memory_support, "DDR5")
+        self.assertEqual(row.record.source_url, "https://www.amd.com/example")
+        self.assertEqual(row.unknown_fields, {})
+        self.assertEqual(preview.unknown_columns, ())
+
     def test_maps_processor_type_headers_and_normalizes_case(self):
         preview = preview_csv(b"CPU Name,Product Type\nExample SoC,SOC\n")
         self.assertEqual(preview.rows[0].status, "new")
