@@ -76,7 +76,7 @@ def _canonical_cpu_name(value: str) -> str:
     )
     name = re.sub(
         r"\b(Xeon|Core|Opteron)\s+(?:CPU|Processor)\s+",
-        r"\\1 ",
+        r"\1 ",
         name,
         flags=re.IGNORECASE,
     )
