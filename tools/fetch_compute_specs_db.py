@@ -58,6 +58,16 @@ def _with_unit(value: str, unit: str) -> str:
     return f"{value} {unit}"
 
 
+def _canonical_cpu_name(value: str) -> str:
+    """Remove Compute Specs DB's display-only core-count suffix."""
+    return re.sub(
+        r"\\s+\\d+-Core Processor$",
+        "",
+        (value or "").strip(),
+        flags=re.IGNORECASE,
+    )
+
+
 def normalize_csv(
     raw: bytes,
 ) -> tuple[list[str], list[dict[str, str]], dict[str, object]]:
@@ -109,7 +119,9 @@ def normalize_csv(
         name_counts[name.casefold()] += 1
         row = {field: "" for field in output_headers}
         row.update({
-            "name": name,
+            # Keep the source's full display name in the raw column below.
+            # The trailing core-count phrase is not part of CPU model identity.
+            "name": _canonical_cpu_name(name),
             "brand": _brand(name),
             "processor_type": "cpu",
             "cores": (source_row.get("Cores") or "").strip(),
