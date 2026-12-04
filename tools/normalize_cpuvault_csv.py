@@ -9,7 +9,6 @@ import argparse
 import csv
 import json
 import re
-import sys
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -42,7 +41,17 @@ OUTPUT_FIELDS = (
 )
 
 REQUIRED_COLUMNS = ("CPU NAME", "BRAND", "TYPE")
-MISSING_VALUES = {"", "-", "—", "–", "n/a", "na", "null", "none", "not published"}
+MISSING_VALUES = {
+    "",
+    "-",
+    "—",
+    "–",
+    "n/a",
+    "na",
+    "null",
+    "none",
+    "not published",
+}
 
 
 def clean_text(value: Any) -> str:
@@ -97,9 +106,10 @@ def core_configuration(value: str) -> str:
 
 def normalize_row(row: dict[str, str], source_row: int) -> dict[str, str]:
     core_text = clean_text(row.get("CORES"))
+    core_match = re.match(r"\s*(\d+)", core_text)
     cores = integer_value(row.get("CORES_NUM"))
-    if not cores:
-        cores = integer_value(re.match(r"\s*(\d+)", core_text).group(1) if re.match(r"\s*(\d+)", core_text) else "")
+    if not cores and core_match:
+        cores = integer_value(core_match.group(1))
 
     score = decimal_value(row.get("SCORE_NUM"))
     if not score:
@@ -118,8 +128,12 @@ def normalize_row(row: dict[str, str], source_row: int) -> dict[str, str]:
         "cores": cores,
         "core_configuration": core_configuration(core_text),
         "threads": integer_value(row.get("THREADS_NUM"), row.get("THREADS")),
-        "base_clock_ghz": decimal_value(row.get("BASE_GHZ_NUM"), row.get("BASE GHz")),
-        "boost_clock_ghz": decimal_value(row.get("BOOST_GHZ_NUM"), row.get("BOOST GHz")),
+        "base_clock_ghz": decimal_value(
+            row.get("BASE_GHZ_NUM"), row.get("BASE GHz")
+        ),
+        "boost_clock_ghz": decimal_value(
+            row.get("BOOST_GHZ_NUM"), row.get("BOOST GHz")
+        ),
         "tdp_w": decimal_value(row.get("TDP_W_NUM"), row.get("TDP W")),
         "l3_cache_mb": decimal_value(row.get("L3_MB_NUM"), row.get("L3 MB")),
         "socket": first_value(row, "SOCKET"),
@@ -137,7 +151,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Convert CPUVault CSV into the CPU_Data_offline interchange format."
     )
-    parser.add_argument("--csv", required=True, type=Path, help="Input CPUVault CSV file")
+    parser.add_argument(
+        "--csv", required=True, type=Path, help="Input CPUVault CSV file"
+    )
     parser.add_argument(
         "--output",
         type=Path,
@@ -161,6 +177,8 @@ def main() -> int:
         headers = tuple(reader.fieldnames or ())
         if not headers:
             parser.error("Input CSV has no header row")
+        if len(headers) != len(set(headers)):
+            parser.error("Input CSV contains duplicate column names")
         missing = [column for column in REQUIRED_COLUMNS if column not in headers]
         if missing:
             parser.error("Missing required columns: " + ", ".join(missing))
@@ -168,9 +186,11 @@ def main() -> int:
         normalized: list[dict[str, str]] = []
         invalid_names: list[int] = []
         name_counts: Counter[str] = Counter()
+        source_rows_read = 0
         for source_row, row in enumerate(reader, start=2):
             if not any(clean_text(value) for value in row.values()):
                 continue
+            source_rows_read += 1
             item = normalize_row(row, source_row)
             if not item["name"]:
                 invalid_names.append(source_row)
@@ -188,6 +208,7 @@ def main() -> int:
     summary = {
         "source_file": str(source),
         "output_file": str(output),
+        "source_rows_read": source_rows_read,
         "source_rows_written": len(normalized),
         "invalid_name_rows_skipped": invalid_names,
         "duplicate_names": duplicates,
@@ -204,6 +225,7 @@ def main() -> int:
     )
 
     print("CPUVault CSV normalization completed.")
+    print(f"Rows read: {source_rows_read:,}")
     print(f"Rows written: {len(normalized):,}")
     print(f"Rows skipped (missing CPU name): {len(invalid_names):,}")
     print(f"Duplicate CPU names: {len(duplicates):,}")
