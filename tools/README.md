@@ -69,3 +69,34 @@ Rules:
 
 The CSV does not provide CPU thread count, base/boost clock, family, process
 node, memory-support, or iGPU fields. Those attributes remain unchanged.
+
+
+## CPUVault normalization and read-only comparison
+
+Normalize the repository's CPUVault export into a stable interchange CSV:
+
+```powershell
+python .\tools\normalize_cpuvault_csv.py --csv .\cpuvault_cpu_database.csv
+```
+
+The default output is `cpuvault_cpu_database_normalized.csv`, with a companion
+`cpuvault_cpu_database_normalized_summary.json`. The source CSV is not changed.
+
+Compare the normalized data with the local CPU database:
+
+```powershell
+python .\tools\compare_cpuvault_csv.py --csv .\cpuvault_cpu_database_normalized.csv
+```
+
+The comparison opens the configured CPU database read-only and writes review
+reports only. It does not apply any CPUVault values to the database.
+
+Important mapping rules:
+
+- The original CPU model name and model-identifying suffixes are preserved.
+- Numeric columns are preferred over their display-text counterparts.
+- P-core / E-core composition is retained separately as `core_configuration`.
+- CPUVault's `SCORE_NUM` is stored as `cpuvault_score`; it is not PassMark CPU Mark.
+- CPUVault tier, release year, L3 cache, MSRP, score-per-dollar, and score-per-watt
+  remain source-specific fields and are not silently mapped to unrelated DB fields.
+- No fuzzy match is automatically accepted.
