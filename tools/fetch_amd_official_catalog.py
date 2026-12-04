@@ -151,7 +151,8 @@ def fetch_catalogues(urls: list[str]) -> tuple[list[dict[str, str]], dict[str, i
         _validate_url(url)
         print(f"[AMD] 仕様一覧取得中: {url}", file=sys.stderr)
         response = get(url)
-        parsed = parse_amd_catalog_html(response.text, url)
+        _validate_url(response.url)
+        parsed = parse_amd_catalog_html(response.text, response.url)
         records.extend(parsed)
         page_counts[url] = len(parsed)
         print(f"[AMD] {len(parsed)}件取得", file=sys.stderr)
@@ -160,6 +161,8 @@ def fetch_catalogues(urls: list[str]) -> tuple[list[dict[str, str]], dict[str, i
 
 def write_outputs(records: list[dict[str, str]], output: Path,
                   summary_path: Path, page_counts: dict[str, int]) -> dict:
+    if output.resolve() == summary_path.resolve():
+        raise ValueError("CSV output and summary paths must be different")
     if output.exists() or summary_path.exists():
         raise FileExistsError(
             "Output already exists. Choose different paths; existing files are never overwritten."
