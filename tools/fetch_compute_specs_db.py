@@ -61,7 +61,7 @@ def _with_unit(value: str, unit: str) -> str:
 def _canonical_cpu_name(value: str) -> str:
     """Remove Compute Specs DB's display-only core-count suffix."""
     return re.sub(
-        r"\\s+\\d+-Core Processor$",
+        r"\s+\d+-Core Processor$",
         "",
         (value or "").strip(),
         flags=re.IGNORECASE,
