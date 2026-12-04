@@ -55,7 +55,11 @@ class ComputeSpecsDBFetcherTests(unittest.TestCase):
     def test_only_validated_rows_are_normalized_and_raw_columns_are_retained(self):
         headers, rows, summary = normalize_csv(self._csv_bytes())
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["name"], "AMD EPYC 4564P 16-Core Processor")
+        self.assertEqual(rows[0]["name"], "AMD EPYC 4564P")
+        self.assertEqual(
+            rows[0]["compute_specs_cpu_model_name"],
+            "AMD EPYC 4564P 16-Core Processor",
+        )
         self.assertEqual(rows[0]["brand"], "AMD")
         self.assertEqual(rows[0]["processor_type"], "cpu")
         self.assertEqual(rows[0]["cores"], "16")
